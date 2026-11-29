@@ -65,6 +65,15 @@ export function formatRoute(route: Route, base = "/app"): string {
   return `${base}/${parts.join("/")}${parts.length ? "/" : ""}${search ? `?${search}` : ""}`;
 }
 
+/**
+ * The identity of a page: engagement, period, view and the named params that make it
+ * another page (an entity's id, a brief). Params that only refine the page (a filter, a
+ * drawer) stay out, so opening a drawer does not leave the page.
+ */
+export function pageKey(route: Route, identity: string[] = []): string {
+  return JSON.stringify([route.engagement ?? "", route.period ?? "", route.view ?? "", ...identity.map((k) => route.params[k] ?? "")]);
+}
+
 function safeDecode(part: string): string {
   try {
     return decodeURIComponent(part);

@@ -34,6 +34,7 @@ import {
   Sparkline,
   type Theme,
   usePanel,
+  WakeNotice,
 } from "../src/index.ts";
 
 const NEUTRAL: Theme = {
@@ -280,6 +281,7 @@ function App() {
         </nav>
       </header>
       <main id="main">
+        <WakeNotice client={client} />
         {problem && <p role="status" data-problem={problem}>The portal could not load ({problem}).</p>}
         {route.engagement && route.period && route.view === "overview" && (
           <Overview route={{ engagement: route.engagement, period: route.period }} onSettled={settled("Overview")} />

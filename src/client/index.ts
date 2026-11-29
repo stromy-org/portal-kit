@@ -7,6 +7,12 @@
  *   timeout) with exponential backoff and jitter, honouring Retry-After, within a
  *   total budget. A denial or an invalid request is never retried.
  * - A 401 asks the auth layer for a fresh token once; a second 401 is `auth`.
+ * - A cold service (nothing answered yet, or nothing for longer than the host's idle
+ *   cooldown) is woken, not failed: its timeouts, network errors and 5xx are retried with
+ *   the long timeout inside a wake budget (90 s by default), and the client reports
+ *   `waking` so the shell can say so. Only past that budget does the call fail.
+ * - `within(signal)` scopes a client to one page: every call it starts ends when the page
+ *   does, so a page left early frees the service for the next one.
  */
 
 import {
@@ -40,6 +46,26 @@ export class GatekeeperError extends Error {
   }
 }
 
+/**
+ * Whether the service is known to answer. `idle`: nothing asked yet, or a cold call was
+ * left before it answered. `waking`: a call is riding out a cold start (until `deadline`,
+ * epoch ms). `awake`: the service answered. `asleep`: the wake budget ran out unanswered.
+ */
+export type WakeState =
+  | { k: "idle" }
+  | { k: "waking"; since: number; deadline: number }
+  | { k: "awake" }
+  | { k: "asleep" };
+
+/**
+ * The default wake budget. Measured 2026-11-29 on a scaled-to-zero reader: a cold CORS
+ * preflight took 25.9 s end to end and the first answer after it about 3.4 s more, so a
+ * cold first call sits right at one 30 s attempt. 90 s is three full long attempts: it
+ * covers twice the measured cold path (and a slower image pull) while a reader still sees
+ * a message that says what is happening.
+ */
+export const WAKE_BUDGET_MS = 90_000;
+
 export interface ClientOptions {
   /** The gatekeeper origin, e.g. https://intel.example.com (no trailing slash). */
   baseUrl: string;
@@ -53,9 +79,45 @@ export interface ClientOptions {
   firstTimeoutMs?: number;
   retries?: number;
   retryBudgetMs?: number;
+  /** How long a cold service is given to answer, across every retry (default 90 s). */
+  wakeBudgetMs?: number;
+  /** After this long without an answer the service may have scaled to zero again (default 20 min). */
+  coldAfterMs?: number;
+  /** A cold call still unanswered after this long reports `waking` (default 3 s). */
+  wakeNoticeMs?: number;
+  now?: () => number;
+}
+
+interface Shared {
+  wake: WakeState;
+  lastAnswer?: number;
+  /** Cold calls in flight. */
+  cold: number;
+  listeners: Set<(state: WakeState) => void>;
+}
+
+/** An AbortSignal that aborts when any of the given ones does. */
+function anySignal(signals: Array<AbortSignal | undefined>): AbortSignal | undefined {
+  const live = signals.filter((s): s is AbortSignal => Boolean(s));
+  if (live.length <= 1) return live[0];
+  const controller = new AbortController();
+  for (const s of live) {
+    if (s.aborted) {
+      controller.abort(s.reason);
+      break;
+    }
+    s.addEventListener("abort", () => controller.abort(s.reason), { once: true });
+  }
+  return controller.signal;
+}
+
+function abortError(signal: AbortSignal): unknown {
+  return signal.reason ?? new DOMException("The page was left", "AbortError");
 }
 
 const RETRYABLE = new Set([429, 502, 503, 504]);
+/** Statuses a gateway gives for a replica that is not up yet: not the service answering. */
+const GATEWAY = new Set([502, 504]);
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 
 export function segment(value: string): string {
@@ -67,12 +129,60 @@ export class GatekeeperClient {
   private readonly fetch: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly random: () => number;
-  private first = true;
+  private readonly now: () => number;
+  /** Shared by every scoped view of this client (`within`, `root`). */
+  private readonly shared: Shared;
+  /** The page this view of the client belongs to; none on the root. */
+  private scope?: AbortSignal;
+  private origin?: GatekeeperClient;
 
   constructor(private readonly options: ClientOptions) {
     this.fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.sleep = options.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.random = options.random ?? Math.random;
+    this.now = options.now ?? Date.now;
+    this.shared = { wake: { k: "idle" }, cold: 0, listeners: new Set() };
+  }
+
+  /**
+   * This client bound to one page: every call it starts also ends when `signal` aborts
+   * (the page was left), with the AbortError, never a GatekeeperError. Wake state, tokens
+   * and options are shared with the client it came from. Caches that outlive a page use
+   * `root` instead.
+   */
+  within(signal: AbortSignal): GatekeeperClient {
+    const scoped = Object.create(this) as GatekeeperClient;
+    scoped.scope = anySignal([this.scope, signal]);
+    scoped.origin = this.root;
+    return scoped;
+  }
+
+  /** The unscoped client this one was scoped from (itself when it is not scoped). Stable. */
+  get root(): GatekeeperClient {
+    return this.origin ?? this;
+  }
+
+  /** Where the service stands now. */
+  get wake(): WakeState {
+    return this.shared.wake;
+  }
+
+  /** Calls `listener` on every wake change; returns the unsubscribe. */
+  onWake(listener: (state: WakeState) => void): () => void {
+    this.shared.listeners.add(listener);
+    return () => this.shared.listeners.delete(listener);
+  }
+
+  private setWake(state: WakeState): void {
+    // One waking spell is reported once, with the first call's deadline.
+    if (this.shared.wake.k === state.k) return;
+    this.shared.wake = state;
+    for (const listener of this.shared.listeners) listener(state);
+  }
+
+  private isCold(): boolean {
+    const last = this.shared.lastAnswer;
+    return last === undefined || this.now() - last > (this.options.coldAfterMs ?? 20 * 60_000);
   }
 
   nav(signal?: AbortSignal): Promise<Nav> {
@@ -102,54 +212,97 @@ export class GatekeeperClient {
   private async get(
     path: string,
     params: Record<string, string | number | undefined>,
-    signal?: AbortSignal,
+    callSignal?: AbortSignal,
   ): Promise<unknown> {
     const url = new URL(path, this.options.baseUrl);
     for (const [k, v] of Object.entries(params)) {
       if (v !== undefined) url.searchParams.set(k, String(v));
     }
+    const signal = anySignal([this.scope, callSignal]);
+    if (signal?.aborted) throw abortError(signal);
+    const cold = this.isCold();
+    const started = this.now();
+    // Waking: a cold call rides out timeouts, network errors and gateway 502/504 until the
+    // wake deadline. Once the service itself answers (any other status, its typed 503
+    // "unavailable" included) the warm rules apply: a few retries inside the retry budget.
+    let waking = cold;
+    const deadline = started + (this.options.wakeBudgetMs ?? WAKE_BUDGET_MS);
     const retries = this.options.retries ?? 3;
     const budget = this.options.retryBudgetMs ?? 30_000;
-    const started = Date.now();
-    let refreshed = false;
-    for (let attempt = 0; ; attempt++) {
-      let response: Response;
-      try {
-        response = await this.once(url, refreshed, signal);
-      } catch (error) {
-        if (signal?.aborted) throw error;
-        const kind = error instanceof GatekeeperError ? error.kind : "network";
-        if (attempt < retries && Date.now() - started < budget) {
-          await this.sleep(this.backoff(attempt));
+    const mayRetry = (attempt: number) => (waking ? this.now() < deadline : attempt < retries && this.now() - started < budget);
+    const report = () => this.setWake({ k: "waking", since: started, deadline });
+    let notice: ReturnType<typeof setTimeout> | undefined;
+    if (cold) {
+      this.shared.cold++;
+      notice = setTimeout(report, this.options.wakeNoticeMs ?? 3000);
+    }
+    let outcome: "answer" | "exhausted" | "left" = "left";
+    try {
+      let refreshed = false;
+      for (let attempt = 0; ; attempt++) {
+        if (signal?.aborted) throw abortError(signal);
+        let response: Response;
+        try {
+          response = await this.once(url, refreshed, waking ? deadline - this.now() : undefined, signal);
+        } catch (error) {
+          if (signal?.aborted) throw error;
+          const kind = error instanceof GatekeeperError ? error.kind : "network";
+          if (mayRetry(attempt)) {
+            if (waking) report();
+            await this.sleep(this.backoff(attempt, waking));
+            continue;
+          }
+          if (waking) outcome = "exhausted";
+          throw new GatekeeperError(kind);
+        }
+        if (!GATEWAY.has(response.status)) {
+          outcome = "answer";
+          waking = false;
+          this.shared.lastAnswer = this.now();
+          this.setWake({ k: "awake" });
+        }
+        if (response.ok) {
+          try {
+            return await response.json();
+          } catch {
+            throw new GatekeeperError("contract", response.status);
+          }
+        }
+        if (response.status === 401 && !refreshed) {
+          refreshed = true;
           continue;
         }
-        throw new GatekeeperError(kind);
+        if (RETRYABLE.has(response.status) && mayRetry(attempt)) {
+          if (waking) report();
+          const wait = this.retryAfter(response) ?? this.backoff(attempt, waking);
+          await this.sleep(waking ? Math.min(wait, Math.max(0, deadline - this.now())) : wait);
+          continue;
+        }
+        if (waking) outcome = "exhausted";
+        throw new GatekeeperError(this.kindOf(response.status), response.status);
       }
-      if (response.ok) {
-        try {
-          return await response.json();
-        } catch {
-          throw new GatekeeperError("contract", response.status);
+    } finally {
+      if (cold) {
+        clearTimeout(notice);
+        this.shared.cold--;
+        // The last cold call out says how the spell ended, unless one already answered.
+        if (this.shared.cold === 0 && this.shared.wake.k !== "awake") {
+          if (outcome === "exhausted") this.setWake({ k: "asleep" });
+          else if (outcome === "left" && this.shared.wake.k === "waking") this.setWake({ k: "idle" });
         }
       }
-      if (response.status === 401 && !refreshed) {
-        refreshed = true;
-        continue;
-      }
-      if (RETRYABLE.has(response.status) && attempt < retries && Date.now() - started < budget) {
-        await this.sleep(this.retryAfter(response) ?? this.backoff(attempt));
-        continue;
-      }
-      throw new GatekeeperError(this.kindOf(response.status), response.status);
     }
   }
 
-  private async once(url: URL, fresh: boolean, outer?: AbortSignal): Promise<Response> {
+  /** `waking` holds the time left to the wake deadline while the service is waking. */
+  private async once(url: URL, fresh: boolean, waking: number | undefined, outer?: AbortSignal): Promise<Response> {
     const token = await this.options.getToken(fresh);
-    const timeout = this.first
-      ? (this.options.firstTimeoutMs ?? 30_000)
-      : (this.options.timeoutMs ?? 15_000);
-    this.first = false;
+    // A waking service gets the long timeout on every attempt, never far past the wake
+    // deadline (but never so short an attempt cannot finish a warm call).
+    const timeout =
+      waking !== undefined
+        ? Math.min(this.options.firstTimeoutMs ?? 30_000, Math.max(waking, 5000))
+        : (this.options.timeoutMs ?? 15_000);
     const controller = new AbortController();
     const onAbort = () => controller.abort();
     outer?.addEventListener("abort", onAbort, { once: true });
@@ -176,8 +329,9 @@ export class GatekeeperClient {
     }
   }
 
-  private backoff(attempt: number): number {
-    const base = 1000 * 2 ** attempt;
+  private backoff(attempt: number, cold = false): number {
+    // While waking, short waits: the long attempts already spend the budget.
+    const base = 1000 * 2 ** (cold ? Math.min(attempt, 2) : attempt);
     return base / 2 + this.random() * (base / 2);
   }
 
