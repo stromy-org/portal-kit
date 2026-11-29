@@ -3,6 +3,33 @@
 All notable changes to `@stromy/portal-kit`. Each release is a tag cut by `release.yml`
 from the `version` in `package.json`.
 
+## v0.8.0 — 2026-11-29
+
+- A cold service is woken, not failed (fleet Intel F126). `GatekeeperClient` treats a
+  service that has not answered yet, or not for 20 minutes (`coldAfterMs`), as cold: its
+  timeouts, network errors and gateway 502/504 are retried with the long timeout (30 s per
+  attempt) until a wake budget runs out, `WAKE_BUDGET_MS` = 90 s by default
+  (`wakeBudgetMs`). Before, only the very first call got 30 s and the retries stopped at
+  30 s in all, so a scaled-to-zero reader (cold preflight 25.9 s plus a 3.4 s first answer,
+  measured 2026-11-29) failed the shell's brand and nav calls with status 0 and a terminal
+  "took too long". The service's own answers end the spell: any status but 502/504,
+  its typed 503 "unavailable" included, switches the call back to the warm rules.
+- `client.wake` and `client.onWake(listener)` report `idle`, `waking` (with its deadline),
+  `awake` or `asleep` (the budget ran out). `WakeNotice` renders the waking state as one
+  `role="status"` line, and `useWake` reads it in a component. A shell renders
+  `WakeNotice` above its views so a cold first view is never a blank page.
+- A page left early stops asking (fleet Intel F110, client side). `client.within(signal)`
+  is the client bound to one page: its calls end with the AbortError when the signal
+  aborts, and a call started after it never reaches the service. `client.root` is the
+  unscoped client, stable, for caches that outlive a page. `usePageClient(client, key)`
+  aborts the previous page's calls when `key` changes; `pageKey(route, identity)` names a
+  page by engagement, period, view and the params that make it another page, so a filter
+  or a drawer is not a navigation. Remount the page on the same key.
+- The panel's `slow` wording says up to a minute and a half, the wake budget.
+- `testkit`: the fake gatekeeper's `asleep` scenario (`/__scenario/asleep?ms=<n>`) holds
+  every request, the CORS preflight included, until the service "wakes", so a shell can
+  drive its cold first view end to end.
+
 ## v0.7.1 — 2026-11-28
 
 - Fix: a `BarChart` row name wider than its column (about 31 characters at the default
