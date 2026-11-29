@@ -6,9 +6,9 @@
  */
 
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
-import { GatekeeperError } from "../client/index.ts";
+import { type GatekeeperClient, GatekeeperError, type WakeState } from "../client/index.ts";
 import { type Caveat, ContractError, type RecipeResult } from "../contract/index.ts";
 
 export type PanelState<T> =
@@ -108,7 +108,7 @@ export interface Wording {
 
 export const DEFAULT_WORDING: Wording = {
   loading: "Loading…",
-  slow: "Waking the service. The first view after a quiet spell can take up to half a minute.",
+  slow: "Waking the service. The first view after a quiet spell can take up to a minute and a half.",
   empty: "Nothing recorded for this selection.",
   insufficient: (have, need) =>
     `Too few records to summarise: ${have} found, at least ${need} needed.`,
@@ -226,4 +226,48 @@ function body<T>(s: PanelState<T>, w: Wording, props: PanelFrameProps<T>) {
       return never;
     }
   }
+}
+
+/**
+ * The client for one page: every call made through it is aborted when `page` changes or
+ * the component unmounts, so a page left early stops asking and the next page is not
+ * queued behind it. Give it a key that names the page (`pageKey`), and remount the page
+ * on the same key so no panel of the old page waits on an aborted call.
+ */
+export function usePageClient(client: GatekeeperClient, page: string): GatekeeperClient {
+  const scoped = useMemo(() => {
+    const controller = new AbortController();
+    return { controller, client: client.within(controller.signal) };
+  }, [client, page]);
+  useEffect(() => () => scoped.controller.abort(), [scoped]);
+  return scoped.client;
+}
+
+/** The client's wake state, re-rendering on every change. */
+export function useWake(client: GatekeeperClient): WakeState {
+  const [state, setState] = useState<WakeState>(client.wake);
+  useEffect(() => {
+    setState(client.wake);
+    return client.onWake(setState);
+  }, [client]);
+  return state;
+}
+
+export const WAKE_WORDING = {
+  waking:
+    "Waking the data service. After a quiet spell its first answer can take up to a minute and a half; the page keeps trying on its own.",
+};
+
+/**
+ * Says the service is waking while a cold call rides out its budget; nothing otherwise.
+ * A shell renders it once, above its views, so a cold first view is never a blank page.
+ */
+export function WakeNotice({ client, wording = WAKE_WORDING }: { client: GatekeeperClient; wording?: typeof WAKE_WORDING }) {
+  const state = useWake(client);
+  if (state.k !== "waking") return null;
+  return (
+    <p class="pk-wake" role="status" data-wake="waking">
+      {wording.waking}
+    </p>
+  );
 }

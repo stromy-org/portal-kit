@@ -116,6 +116,14 @@ describe("fake gatekeeper", () => {
       expect((await fetch(`${gate.url}/portal/api/e/eng_1/2026-10/nope`, { headers: auth })).status).toBe(400);
       await fetch(`${gate.url}/__scenario/unavailable`);
       expect((await fetch(`${gate.url}/portal/api/nav`, { headers: auth })).status).toBe(503);
+      // A scaled-to-zero service: nothing answers until it wakes, then everything does.
+      await fetch(`${gate.url}/__scenario/asleep?ms=400`);
+      const started = Date.now();
+      await expect(fetch(`${gate.url}/portal/api/nav`, { headers: auth, signal: AbortSignal.timeout(100) })).rejects.toThrow();
+      const woke = await fetch(`${gate.url}/portal/api/nav`, { headers: auth });
+      expect(woke.status).toBe(200);
+      expect(Date.now() - started).toBeGreaterThanOrEqual(350);
+      expect((await fetch(`${gate.url}/portal/api/brand`, { headers: auth })).status).toBe(200);
     } finally {
       await gate.close();
     }

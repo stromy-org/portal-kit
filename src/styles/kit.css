@@ -207,6 +207,14 @@ a:hover {
   margin: 0;
 }
 
+.pk-wake {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--pk-accent);
+  background: var(--pk-surface);
+  color: var(--pk-ink);
+}
+
 .pk-panel__notes {
   margin-top: var(--pk-space-4);
   padding-top: var(--pk-space-3);

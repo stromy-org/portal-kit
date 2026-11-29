@@ -15,17 +15,24 @@ function reply(status: number, body?: unknown, headers: Record<string, string> =
   return new Response(body === undefined ? null : JSON.stringify(body), { status, headers });
 }
 
-function client(responses: Array<Response | Error>, extra: Partial<ConstructorParameters<typeof GatekeeperClient>[0]> = {}) {
+type Options = ConstructorParameters<typeof GatekeeperClient>[0];
+
+/** A client on a fake clock: sleeping moves the clock, nothing waits for real. */
+function client(responses: Array<Response | Error>, extra: Partial<Options> = {}) {
   const calls: Array<{ url: string; auth: string | null; fresh: boolean }> = [];
   const sleeps: number[] = [];
+  const clock = { t: 1_000_000 };
   let fresh = false;
+  const swap: { fetch?: typeof fetch } = {};
   const c = new GatekeeperClient({
+    now: () => clock.t,
     baseUrl: "https://gate.example.test",
     getToken: async (f) => {
       fresh = Boolean(f);
       return f ? "fresh-token" : "token";
     },
     fetch: async (input, init) => {
+      if (swap.fetch) return swap.fetch(input, init);
       const headers = new Headers(init?.headers);
       calls.push({ url: String(input), auth: headers.get("authorization"), fresh });
       const next = responses.shift();
@@ -35,11 +42,32 @@ function client(responses: Array<Response | Error>, extra: Partial<ConstructorPa
     },
     sleep: async (ms) => {
       sleeps.push(ms);
+      clock.t += ms;
     },
     random: () => 0.5,
+    wakeNoticeMs: 60_000,
     ...extra,
   });
-  return { c, calls, sleeps };
+  return { c, calls, sleeps, clock, swap };
+}
+
+/** The same client after one answered call: the service is awake, so warm rules apply. */
+async function warm(responses: Array<Response | Error>, extra: Partial<Options> = {}) {
+  const made = client([reply(200, { engagements: [] }), ...responses], extra);
+  await made.c.nav();
+  made.calls.length = 0;
+  return made;
+}
+
+/** A fetch that never answers; when the client gives up on it, `spent` ms have passed. */
+function hung(clock: { t: number }, spent: number): typeof fetch {
+  return (_input, init) =>
+    new Promise((_, reject) =>
+      init?.signal?.addEventListener("abort", () => {
+        clock.t += spent;
+        reject(new DOMException("aborted", "AbortError"));
+      }),
+    );
 }
 
 describe("contract", () => {
@@ -103,14 +131,14 @@ describe("GatekeeperClient", () => {
   });
 
   it("retries a cold start with backoff, honouring Retry-After, then succeeds", async () => {
-    const { c, calls, sleeps } = client([reply(503, {}, { "Retry-After": "2" }), reply(503), reply(200, RECIPE)]);
+    const { c, calls, sleeps } = await warm([reply(503, {}, { "Retry-After": "2" }), reply(503), reply(200, RECIPE)]);
     await expect(c.recipe("eng_1", "2026-10", "sov_by_theme")).resolves.toMatchObject({ key: "sov_by_theme" });
     expect(calls).toHaveLength(3);
     expect(sleeps).toEqual([2000, 1500]);
   });
 
   it("gives up as unavailable after its retries", async () => {
-    const { c, calls } = client([reply(503), reply(503), reply(503), reply(503)]);
+    const { c, calls } = await warm([reply(503), reply(503), reply(503), reply(503)]);
     await expect(c.nav()).rejects.toMatchObject({ kind: "unavailable" });
     expect(calls).toHaveLength(4);
   });
@@ -124,19 +152,16 @@ describe("GatekeeperClient", () => {
   });
 
   it("treats a network failure as retryable and a contract break as final", async () => {
-    const { c } = client([new TypeError("offline"), reply(200, { engagements: [] })]);
+    const { c } = await warm([new TypeError("offline"), reply(200, { engagements: [] })]);
     await expect(c.nav()).resolves.toEqual({ engagements: [] });
     const broken = client([reply(200, { nope: true })]);
     await expect(broken.c.nav()).rejects.toBeInstanceOf(ContractError);
   });
 
-  it("times out a hung request", async () => {
-    const { c } = client([], {
-      retries: 0,
-      firstTimeoutMs: 20,
-      fetch: (_input, init) =>
-        new Promise((_, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))),
-    });
-    await expect(c.nav()).rejects.toEqual(new GatekeeperError("timeout"));
+  it("times out a hung request on a warm service", async () => {
+    const made = await warm([], { retries: 0, timeoutMs: 20 });
+    // The warm-up answered; from now on the service hangs.
+    made.swap.fetch = hung(made.clock, 15_000);
+    await expect(made.c.nav()).rejects.toEqual(new GatekeeperError("timeout"));
   });
 });
