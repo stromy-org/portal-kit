@@ -227,7 +227,7 @@ a:hover {
 /* A row of headline figures: big number, label, an optional sublabel or sparkline. */
 .pk-kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
   gap: var(--pk-space-4);
   margin: 0;
 }
@@ -381,7 +381,6 @@ a:hover {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   border-bottom-color: var(--pk-rule);
-  white-space: nowrap;
 }
 
 .pk-table tbody tr:hover td {
