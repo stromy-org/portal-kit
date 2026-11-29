@@ -26,6 +26,9 @@ from the `version` in `package.json`.
   page by engagement, period, view and the params that make it another page, so a filter
   or a drawer is not a navigation. Remount the page on the same key.
 - The panel's `slow` wording says up to a minute and a half, the wake budget.
+- `testkit`: the fake gatekeeper's `asleep` scenario (`/__scenario/asleep?ms=<n>`) holds
+  every request, the CORS preflight included, until the service "wakes", so a shell can
+  drive its cold first view end to end.
 
 ## v0.7.1 — 2026-11-28
 

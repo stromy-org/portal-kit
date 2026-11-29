@@ -17,7 +17,12 @@ export const DENIED = '{"error":"denied"}';
 export const UNAVAILABLE = '{"error":"unavailable"}';
 export const INVALID = '{"error":"invalid"}';
 
-export type Scenario = "ok" | "slow" | "unavailable" | "denied" | "error" | "expired" | "cold";
+/**
+ * `cold`: two 503s, then answers. `asleep`: a scaled-to-zero service; nothing (not even a
+ * CORS preflight) is answered until `/__scenario/asleep?ms=<n>` ms have passed, then
+ * every request is answered as `ok`. A request held past that point is answered too.
+ */
+export type Scenario = "ok" | "slow" | "unavailable" | "denied" | "error" | "expired" | "cold" | "asleep";
 
 export interface Fixtures {
   nav: unknown;
@@ -45,6 +50,7 @@ export interface FakeOptions {
 export async function startFakeGatekeeper(options: FakeOptions): Promise<FakeGatekeeper> {
   const token = options.token ?? "test-token";
   let coldLeft = 0;
+  let wakesAt = 0;
   const state: FakeGatekeeper = {
     url: "",
     scenario: "ok",
@@ -73,8 +79,22 @@ export async function startFakeGatekeeper(options: FakeOptions): Promise<FakeGat
     if (url.pathname.startsWith("/__scenario/")) {
       state.scenario = url.pathname.slice("/__scenario/".length) as Scenario;
       coldLeft = state.scenario === "cold" ? 2 : 0;
+      wakesAt = state.scenario === "asleep" ? Date.now() + Number(url.searchParams.get("ms") ?? 5000) : 0;
       return done(204, null);
     }
+    if (state.scenario === "asleep" && Date.now() < wakesAt) {
+      // Held, as a scaling-to-zero host holds a request until a replica is up; a request
+      // the client gave up on is simply never answered.
+      const hold = setTimeout(() => {
+        if (!res.writableEnded && !res.destroyed) {
+          state.scenario = "ok";
+          server.emit("request", req, res);
+        }
+      }, wakesAt - Date.now());
+      res.on("close", () => clearTimeout(hold));
+      return;
+    }
+    if (state.scenario === "asleep") state.scenario = "ok";
     if (req.method === "OPTIONS") {
       if (req.headers.origin !== options.origin) return done(403, DENIED);
       res.writeHead(204, {
