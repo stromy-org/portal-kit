@@ -160,7 +160,7 @@ export function NetworkGraph(props: NetworkGraphProps) {
         role="group"
         aria-label={`${props.caption}. ${summary}`}
         viewBox={`0 0 ${W} ${H}`}
-        width="100%"
+        width={W}
         tabindex={0}
         class="pk-network__svg"
         onKeyDown={(e: KeyboardEvent) => {

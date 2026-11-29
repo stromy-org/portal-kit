@@ -20,7 +20,7 @@ import { useId, useRef, useState } from "preact/hooks";
 import type { Column } from "../contract/index.ts";
 import { DataTable } from "../ui/index.tsx";
 import { textWidth, wrapLabel } from "./layout.ts";
-import { type MarkDetail, markHandlers, Plot, SeriesLegend, svgPoint, useBrushX, useMarks, useToggles, useZoomX, ZoomTools } from "./interact.tsx";
+import { type MarkDetail, markHandlers, Plot, SeriesLegend, svgPoint, useBrushX, useFitWidth, useMarks, useToggles, useZoomX, ZoomTools } from "./interact.tsx";
 
 export interface BarDatum {
   label: string;
@@ -48,6 +48,14 @@ export interface BarChartProps {
   seriesNames?: string[];
   /** The table's heading for the label column. */
   labelHeading?: string;
+  /**
+   * How a chart with exactly one shown value draws: `bar` (the default) draws its one bar;
+   * `stat` draws it as a stat (the value large, its name, its unit and denominator in words),
+   * keeping the figure, the summary and the table. The consumer decides from what the panel
+   * means (its presentation registry), never from the row count alone: a one-bar chart whose
+   * bar always fills the width says nothing a number does not say better.
+   */
+  oneValue?: "bar" | "stat";
 }
 
 const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
@@ -68,7 +76,7 @@ export function summarise(data: BarDatum[], format: (v: number) => string = fmt)
 
 export function BarChart(props: BarChartProps) {
   const format = props.format ?? fmt;
-  const width = props.width ?? 640;
+  const [fit, width] = useFitWidth(props.width, 640);
   const [hidden, toggle] = useToggles();
   const data = props.data.filter((d) => !hidden.has(d.series ?? 0));
   const marks = useMarks(data.length);
@@ -101,7 +109,7 @@ export function BarChart(props: BarChartProps) {
   const y = scaleBand<string>()
     .domain(data.map((d, i) => `${i}`))
     .range([0, height])
-    .padding(0.25);
+    .padding(0.35);
   const summary = summarise(props.data, format);
   const columns: Column[] = [
     { name: "label", type: "VARCHAR" },
@@ -119,8 +127,48 @@ export function BarChart(props: BarChartProps) {
   });
   const a = marks.active;
   const activeTop = a === null ? 0 : (y(`${a}`) ?? 0);
+  const table = (
+    <details class="pk-chart__data">
+      <summary>View the data as a table</summary>
+      <DataTable
+        caption={props.caption}
+        columns={columns}
+        rows={props.data.map((d) => ({
+          label: d.label,
+          value: d.suppressed ? WITHHELD : format(d.value),
+          ...(columns.length > 2 ? { n: d.suppressed ? WITHHELD : (d.n ?? "—") } : {}),
+        }))}
+        labels={{ label: props.labelHeading ?? "Item", value: props.valueLabel ?? "Value", n: "Count" }}
+      />
+    </details>
+  );
+  const only = props.data.length === 1 ? props.data[0]! : null;
+  if (props.oneValue === "stat" && only && !only.suppressed) {
+    // One value, drawn as a stat: every word the bar's card would carry is on the page.
+    const out = [props.unit, props.denominator ? `out of ${props.denominator}` : null, only.n !== undefined ? `count ${only.n}` : null].filter(Boolean).join(", ");
+    return (
+      <figure class="pk-chart pk-chart--single" ref={fit}>
+        <figcaption>{props.caption}</figcaption>
+        <div class="pk-single" role="img" aria-label={`${props.caption}. ${summary}`}>
+          <span class="pk-single__value" aria-hidden="true">
+            {format(only.value)}
+          </span>
+          <span class="pk-single__label" aria-hidden="true">
+            {only.label}
+          </span>
+          {out || only.caveat ? (
+            <span class="pk-single__unit" aria-hidden="true">
+              {[out, only.caveat].filter(Boolean).join(". ")}
+            </span>
+          ) : null}
+        </div>
+        <p class="pk-visually-hidden">{summary}</p>
+        {table}
+      </figure>
+    );
+  }
   return (
-    <figure class="pk-chart">
+    <figure class="pk-chart" ref={fit}>
       <figcaption>{props.caption}</figcaption>
       {props.seriesNames && props.seriesNames.length > 1 ? <SeriesLegend names={props.seriesNames} hidden={hidden} onToggle={toggle} /> : null}
       <Plot
@@ -184,19 +232,7 @@ export function BarChart(props: BarChartProps) {
         </svg>
       </Plot>
       <p class="pk-visually-hidden">{summary}</p>
-      <details class="pk-chart__data">
-        <summary>View the data as a table</summary>
-        <DataTable
-          caption={props.caption}
-          columns={columns}
-          rows={props.data.map((d) => ({
-            label: d.label,
-            value: d.suppressed ? WITHHELD : format(d.value),
-            ...(columns.length > 2 ? { n: d.suppressed ? WITHHELD : (d.n ?? "—") } : {}),
-          }))}
-          labels={{ label: props.labelHeading ?? "Item", value: props.valueLabel ?? "Value", n: "Count" }}
-        />
-      </details>
+      {table}
     </figure>
   );
 }
@@ -247,7 +283,7 @@ export function snapRange(dates: string[], lo: number, hi: number): DateRange | 
 
 export function LineChart(props: LineChartProps) {
   const format = props.format ?? fmt;
-  const width = props.width ?? 640;
+  const [fit, width] = useFitWidth(props.width, 640);
   const height = props.height ?? 220;
   const pad = { top: 12, right: 120, bottom: 24, left: 40 };
   const clip = useId();
@@ -320,7 +356,7 @@ export function LineChart(props: LineChartProps) {
   ];
   const idx = (d: string | undefined) => (d === undefined ? -1 : dates.indexOf(d));
   return (
-    <figure class="pk-chart">
+    <figure class="pk-chart" ref={fit}>
       <figcaption>{props.caption}</figcaption>
       {props.series.length > 1 ? <SeriesLegend names={props.series.map((s) => s.name)} hidden={hidden} onToggle={toggle} /> : null}
       {props.zoomable ? (

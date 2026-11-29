@@ -49,7 +49,7 @@ function Frame(props: {
       role={props.interactive ? "group" : "img"}
       aria-label={`${props.caption}. ${props.summary}`}
       viewBox={props.viewBox}
-      width="100%"
+      width={w}
       preserveAspectRatio="xMinYMin meet"
       class={props.zoom !== undefined ? "pk-chart__zoomable" : undefined}
       data-zoom={props.zoom?.toFixed(2)}

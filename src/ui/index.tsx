@@ -150,3 +150,42 @@ export function createAnnouncer(doc: Document = document): (message: string) => 
     }, 50);
   };
 }
+
+export interface KpiGridProps {
+  /** The group's accessible name, e.g. "This period at a glance". */
+  label: string;
+  /** Extra classes on the list (a consumer's own hook). */
+  class?: string;
+  children: ComponentChildren;
+}
+
+/** A row of headline figures: a description list, one tile per figure, wrapping to the width. */
+export function KpiGrid(props: KpiGridProps) {
+  return (
+    <dl class={`pk-kpis${props.class ? ` ${props.class}` : ""}`} aria-label={props.label}>
+      {props.children}
+    </dl>
+  );
+}
+
+export interface KpiProps {
+  label: string;
+  /** The figure, already in words ("1,204", "—" when unknown). */
+  value: ComponentChildren;
+  /** A short sublabel under the figure: what it counts, or its period. */
+  sub?: ComponentChildren;
+  /** Anything else under the figure (a sparkline), as its own description. */
+  children?: ComponentChildren;
+}
+
+/** One headline figure: its label, the number large, and an optional sublabel. */
+export function Kpi(props: KpiProps) {
+  return (
+    <div class="pk-kpi">
+      <dt class="pk-kpi__label">{props.label}</dt>
+      <dd class="pk-kpi__value">{props.value}</dd>
+      {props.sub ? <dd class="pk-kpi__sub">{props.sub}</dd> : null}
+      {props.children}
+    </div>
+  );
+}

@@ -63,6 +63,26 @@ test("a forward navigation resets scroll and focuses the h1; back restores it", 
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
 });
 
+// Fleet Intel T84: every page's h1 wore a 3 px focus box after a route change, because the
+// router focuses it (tabindex -1) and :focus-visible matched. A heading the keyboard cannot
+// reach is not a control: no box. A control reached by Tab keeps its ring.
+test("the heading focused by a route change wears no focus box; a tabbed control keeps its ring", async ({ page }) => {
+  await page.goto("/app/");
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await page.getByRole("link", { name: "Evidence" }).focus();
+  await page.keyboard.press("Enter");
+  const h1 = page.getByRole("heading", { level: 1, name: "Evidence" });
+  await expect(h1).toBeFocused();
+  expect(await h1.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("none");
+  await page.keyboard.press("Tab");
+  const ring = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    return el && el !== document.body ? getComputedStyle(el).outlineStyle : "no focus";
+  });
+  expect(ring).toBe("solid");
+});
+
 for (const [name, text] of [
   ["unavailable", "Nothing has been published for this period yet."],
   ["denied", "You do not have access to this view."],

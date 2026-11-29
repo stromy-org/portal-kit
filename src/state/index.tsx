@@ -133,6 +133,8 @@ export interface PanelFrameProps<T> {
   children: (data: T) => ComponentChildren;
   /** Shown under an insufficient summary when the records themselves may be listed. */
   belowInsufficient?: ComponentChildren;
+  /** The question the panel answers, as a subtitle under its title (in every state). */
+  lede?: ComponentChildren;
 }
 
 export function PanelFrame<T>(props: PanelFrameProps<T>) {
@@ -140,7 +142,14 @@ export function PanelFrame<T>(props: PanelFrameProps<T>) {
   const s = props.state;
   return (
     <section class="pk-panel" data-state={s.k} aria-busy={s.k === "loading" || s.k === "slow"}>
-      <h2 class="pk-panel__title">{props.title}</h2>
+      {props.lede ? (
+        <div class="pk-panel__head">
+          <h2 class="pk-panel__title">{props.title}</h2>
+          <p class="pk-panel__lede">{props.lede}</p>
+        </div>
+      ) : (
+        <h2 class="pk-panel__title pk-panel__head">{props.title}</h2>
+      )}
       {body(s, w, props)}
       {"caveats" in s && s.caveats.length > 0 && (
         // Not a landmark: a page shows many panels, and repeated complementary
