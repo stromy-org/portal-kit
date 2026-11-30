@@ -26,6 +26,38 @@ import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zo
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 
+/* ------------------------------------------------------------------ fit width */
+
+/** The narrowest and widest a measured chart draws, in CSS pixels. */
+export const FIT_WIDTH = { min: 280, max: 1200 } as const;
+
+/**
+ * The width a chart draws at: its figure's own width in CSS pixels, so the SVG maps one
+ * viewBox unit to one pixel and its 12 px text and bar thickness hold at any panel width
+ * (a fixed 640-unit chart scaled its text to 20 px in a wide panel and 9 px in a narrow one).
+ * A given `fixed` width wins; until the figure is measured (and where ResizeObserver is
+ * missing, as in a unit test) the chart draws at `fallback`. ResizeObserver is CSP-safe:
+ * nothing here writes a style.
+ */
+export function useFitWidth(fixed: number | undefined, fallback: number): [RefObject<HTMLElement | null>, number] {
+  const ref = useRef<HTMLElement>(null);
+  const [measured, setMeasured] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (fixed !== undefined || !el || typeof ResizeObserver === "undefined") return;
+    const read = () => {
+      const w = Math.round(el.clientWidth);
+      if (w > 0) setMeasured((prev) => (prev !== null && Math.abs(prev - w) < 2 ? prev : w));
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fixed]);
+  if (fixed !== undefined) return [ref, fixed];
+  return [ref, Math.min(FIT_WIDTH.max, Math.max(FIT_WIDTH.min, measured ?? fallback))];
+}
+
 /* ------------------------------------------------------------------ mark cards */
 
 export interface MarkDetail {

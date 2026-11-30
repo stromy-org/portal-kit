@@ -3,6 +3,36 @@
 All notable changes to `@stromy/portal-kit`. Each release is a tag cut by `release.yml`
 from the `version` in `package.json`.
 
+## v0.9.0 — 2026-11-29
+
+A finished look for dashboards built on the kit (fleet Intel T84). Every colour is still a
+brand token or mixed from one; nothing here names a client brand.
+
+- Design tokens: a spacing scale (`--pk-space-1`…`7`), a type scale (`--pk-text-xs`…`2xl`),
+  radii, a soft shadow and derived surfaces (`--pk-canvas`, `--pk-rule-soft`, `--pk-tint`,
+  `--pk-tint-strong`), each `color-mix`ed from the theme's ink, surface and primary, so a
+  tenant theme re-derives them at runtime. Base headings, links and body type use them.
+- Fix: the heading the router focuses after a page change wore the 3 px focus ring on every
+  page. An element the keyboard cannot reach (`tabindex="-1"` on a heading, `main`, a table
+  caption) no longer draws it; every control keeps its `:focus-visible` ring.
+- `PanelFrame` takes `lede`: the question the panel answers, as a subtitle under its title in
+  every state. Panels are cards (surface, hairline, soft shadow), with a real title style.
+- `KpiGrid` and `Kpi`: headline figures as tiles (label, big tabular number, sublabel),
+  still one description list.
+- `.pk-tabs` (links or buttons, the current one underlined) and `.pk-segmented` (two to five
+  exclusive choices as one pill) classes; `.pk-button--primary`.
+- `BarChart` and `LineChart` draw at their figure's measured width (ResizeObserver, 280 to
+  1200 px), one viewBox unit per pixel: their 12 px text and bar thickness hold at any panel
+  width instead of scaling with it. A given `width` still wins. Bars are a little thinner
+  (band padding 0.35).
+- The fixed-geometry visuals (stance matrix, quadrant, ladder, hemicycle, swimlanes, network)
+  draw at their own size and shrink only on a narrow screen; they no longer scale up.
+- `BarChart` takes `oneValue: "stat"`: a chart with exactly one shown value draws as a stat
+  (the value large, its name, unit and denominator in words), keeping the figure, summary and
+  table. The default stays `bar`; the consumer decides from what the panel means.
+- Tables: muted small-caps headers, row hover, tabular numbers. "View the data as a table"
+  is a quiet disclosure link.
+
 ## v0.8.0 — 2026-11-29
 
 - A cold service is woken, not failed (fleet Intel F126). `GatekeeperClient` treats a
