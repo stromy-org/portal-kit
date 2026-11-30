@@ -3,6 +3,13 @@
 All notable changes to `@stromy/portal-kit`. Each release is a tag cut by `release.yml`
 from the `version` in `package.json`.
 
+## v0.9.1 — 2026-11-30
+
+- Fix: the router moves focus to the page heading after a page change only when focus is
+  still where the route change left it (the page, `main`, the old heading, or the control
+  that was activated). A reader who has already moved to a link or a field while the first
+  panel loaded keeps their focus; the title, scroll reset and announcement still run.
+
 ## v0.9.0 — 2026-11-29
 
 A finished look for dashboards built on the kit (fleet Intel T84). Every colour is still a
