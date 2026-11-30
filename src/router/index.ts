@@ -96,7 +96,8 @@ export interface RouterOptions {
 export class Router {
   private readonly win: Window;
   private readonly base: string;
-  private pending: { how: Navigation; y: number | undefined } | null = null;
+  /** `from` is where focus stood when the route changed: the settle only takes focus from there. */
+  private pending: { how: Navigation; y: number | undefined; from: Element | null } | null = null;
 
   constructor(private readonly options: RouterOptions) {
     this.win = options.window ?? globalThis.window;
@@ -107,7 +108,7 @@ export class Router {
     this.win.history.scrollRestoration = "manual";
     this.win.addEventListener("popstate", this.onPop);
     const route = this.current();
-    this.pending = { how: "start", y: undefined };
+    this.pending = { how: "start", y: undefined, from: this.focused() };
     this.options.onChange(route, "start");
     return route;
   }
@@ -130,7 +131,7 @@ export class Router {
     if (replace) this.win.history.replaceState({}, "", url);
     else this.win.history.pushState({}, "", url);
     const how: Navigation = replace ? "replace" : "push";
-    this.pending = { how, y: undefined };
+    this.pending = { how, y: undefined, from: this.focused() };
     this.options.onChange(this.current(), how);
   }
 
@@ -148,12 +149,26 @@ export class Router {
     } else if (pending.how === "push" || pending.how === "start") {
       this.win.scrollTo(0, 0);
       const heading = this.win.document.querySelector<HTMLElement>("main h1");
-      if (heading) {
+      // Only when focus is still where the route change left it (the page, `main`, the old
+      // heading, or the control that was activated): a reader who has since moved on to a
+      // link or a field keeps it (the title, scroll and announcement still run).
+      if (heading && this.untouched(pending.from)) {
         if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
         heading.focus({ preventScroll: true });
       }
     }
     this.options.announce?.(title);
+  }
+
+  private focused(): Element | null {
+    return this.win.document.activeElement;
+  }
+
+  private untouched(from: Element | null): boolean {
+    const now = this.focused();
+    const doc = this.win.document;
+    if (!now || now === from || now === doc.body || now === doc.documentElement) return true;
+    return now.tagName === "MAIN" || (now.tagName === "H1" && now.closest("main") !== null);
   }
 
   private saveScroll(): void {
@@ -163,7 +178,7 @@ export class Router {
 
   private onPop = (event: PopStateEvent): void => {
     const saved = event.state as Saved | null;
-    this.pending = { how: "pop", y: saved?.portalY };
+    this.pending = { how: "pop", y: saved?.portalY, from: this.focused() };
     this.options.onChange(this.current(), "pop");
   };
 }

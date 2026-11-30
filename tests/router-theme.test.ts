@@ -62,6 +62,46 @@ describe("router page-change contract", () => {
   });
 });
 
+describe("router focus rule", () => {
+  function setup() {
+    document.body.innerHTML = '<a id="prev" href="#">Prev</a><main><h1>Page</h1><a id="in" href="#">In page</a><input id="q"></main>';
+    window.history.replaceState({}, "", "/app/eng_1/2026-10/overview/");
+    const router = new Router({ onChange: () => {} });
+    router.start();
+    router.settled("Overview");
+    return router;
+  }
+  const go = (r: Router) => r.navigate({ engagement: "eng_1", period: "2026-10", view: "evidence", params: {} });
+
+  it("takes focus from body, main, the old heading and the control that was activated", () => {
+    const router = setup();
+    const prev = document.getElementById("prev")!;
+    prev.focus();
+    go(router); // the reader activated #prev: focus is where the route change left it
+    router.settled("Evidence");
+    expect(document.activeElement?.tagName).toBe("H1");
+    (document.activeElement as HTMLElement).blur();
+    go(router);
+    router.settled("Evidence");
+    expect(document.activeElement?.tagName).toBe("H1");
+    router.stop();
+  });
+
+  it("leaves focus alone once the reader has moved to a link or a field meanwhile", () => {
+    const router = setup();
+    go(router);
+    document.getElementById("in")!.focus(); // moved before the first panel settled
+    router.settled("Evidence");
+    expect(document.activeElement?.id).toBe("in");
+    expect(document.title).toBe("Evidence");
+    go(router);
+    document.getElementById("q")!.focus();
+    router.settled("Evidence");
+    expect(document.activeElement?.id).toBe("q");
+    router.stop();
+  });
+});
+
 describe("theme", () => {
   it("computes WCAG contrast", () => {
     expect(contrast("#000000", "#ffffff")).toBeCloseTo(21, 0);
