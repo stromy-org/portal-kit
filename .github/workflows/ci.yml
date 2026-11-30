@@ -43,8 +43,8 @@ jobs:
       - name: Unit and component tests
         run: npm test
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-        timeout-minutes: 15
+        run: scripts/ensure-playwright-browsers.sh chromium
+        timeout-minutes: 8
       - name: Browser tests (Chromium)
         run: npm run e2e
 
@@ -62,8 +62,8 @@ jobs:
       - run: npm ci --ignore-scripts
         timeout-minutes: 10
       - name: Install Firefox and WebKit
-        run: npx playwright install --with-deps firefox webkit
-        timeout-minutes: 15
+        run: scripts/ensure-playwright-browsers.sh firefox webkit
+        timeout-minutes: 8
       - name: Browser tests (Firefox, WebKit)
         env:
           PK_BROWSERS: all
@@ -97,7 +97,7 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - if: steps.paths.outputs.run == 'true'
-        run: npm ci --ignore-scripts && npx playwright install --with-deps firefox webkit
+        run: npm ci --ignore-scripts && scripts/ensure-playwright-browsers.sh firefox webkit
         timeout-minutes: 15
       - if: steps.paths.outputs.run == 'true'
         env:
