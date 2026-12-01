@@ -45,7 +45,7 @@ PK_BROWSERS=all npm run e2e   # Chromium, Firefox and WebKit
 | Path | What it owns |
 |---|---|
 | `src/contract` | The gatekeeper data contract and its hand-written runtime validators |
-| `src/client` | `GatekeeperClient`: auth header, GET-only retries with jitter, timeouts, the wake budget for a cold service, page scoping (`within`), the failure taxonomy |
+| `src/client` | `GatekeeperClient`: auth header, GET-only retries with jitter, timeouts, the wake budget for a cold service, page scoping (`within`), recipe admission (two per page), the failure taxonomy |
 | `src/auth` | MSAL 5 glue: redirect flow, session storage, resource-tenant authority, one scope |
 | `src/router` | URL codec and the page-change contract (scroll reset, focus, restore on back) |
 | `src/state` | `PanelFrame`, `usePanel` and the state model: numbers only in `ready` |

@@ -3,6 +3,18 @@
 All notable changes to `@stromy/portal-kit`. Each release is a tag cut by `release.yml`
 from the `version` in `package.json`.
 
+## v0.10.0 — 2026-12-01
+
+- A page sends at most two recipe calls at once (`recipeConcurrency`, default 2; ORG-PLAN-605
+  design.md "Request and render bounds"). Each `within` page has its own two slots; the
+  rest wait unsent, in order, so a call's 15 s timeout starts when it is sent and measures
+  the service, not the page's own queue (fleet Intel F110, client timer). Leaving the page
+  drops the waiting calls without sending them. `nav`, `brand` and `profile` are not held.
+  Before this a brief page sent all fifteen together; the reader runs two at a time, so
+  the later calls spent their timeout waiting in its queue.
+- Fix: a page left while a call was still fetching its token no longer lets that call go
+  out and run to its timeout; it ends with the AbortError and never reaches the service.
+
 ## v0.9.1 — 2026-11-30
 
 - Fix: the router moves focus to the page heading after a page change only when focus is
