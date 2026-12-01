@@ -129,7 +129,7 @@ describe("waking a cold service", () => {
 
 describe("leaving a page aborts its calls", () => {
   it("aborts a scoped call with the AbortError and leaves the root client alone", async () => {
-    const { c, signals } = service([reply(200, { engagements: [] })]);
+    const { c, signals, attempts } = service([reply(200, { engagements: [] })]);
     await c.nav(); // awake
     const page = new AbortController();
     const scoped = c.within(page.signal);
@@ -137,13 +137,23 @@ describe("leaving a page aborts its calls", () => {
     expect(scoped.within(new AbortController().signal).root).toBe(c);
     const left = scoped.recipe("eng_1", "2026-10", "sov_by_theme");
     const kept = c.nav();
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0)); // both at the service
     page.abort();
     await expect(left).rejects.toMatchObject({ name: "AbortError" });
     await expect(left).rejects.not.toBeInstanceOf(GatekeeperError);
-    expect(signals.at(-2)?.aborted).toBe(true);
-    expect(signals.at(-1)?.aborted).toBe(false);
+    const sent = (path: string) => signals[attempts.lastIndexOf(path)];
+    expect(sent("/portal/api/e/eng_1/2026-10/sov_by_theme")?.aborted).toBe(true);
+    expect(sent("/portal/api/nav")?.aborted).toBe(false);
     void kept.catch(() => {});
+    // Left while its token was still being fetched: the call never reaches the service.
+    const early = new AbortController();
+    const quick = c.within(early.signal);
+    const sentBefore = attempts.length;
+    const gone = quick.recipe("eng_1", "2026-10", "sov_by_theme");
+    await Promise.resolve();
+    early.abort();
+    await expect(gone).rejects.toMatchObject({ name: "AbortError" });
+    expect(attempts).toHaveLength(sentBefore);
     // A call started on a page already left never reaches the service.
     const before = signals.length;
     await expect(scoped.nav()).rejects.toMatchObject({ name: "AbortError" });
@@ -167,17 +177,22 @@ describe("leaving a page aborts its calls", () => {
       });
       return <h1>{view}</h1>;
     }
+    const before = signals.length;
     render(<Shell />);
-    await act(async () => {});
-    const brief = signals.slice(-15);
-    expect(brief).toHaveLength(15);
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    // Two of the fifteen are at the service; the rest wait their turn unsent.
+    const brief = signals.slice(before);
+    expect(brief).toHaveLength(2);
     expect(brief.every((s) => !s.aborted)).toBe(true);
     // A filter on the same page is not a navigation.
     await act(async () => go({ engagement: "eng_1", period: "2026-10", view: "briefs", params: { brief: "brf_map", actor: "a1" } }));
     expect(brief.every((s) => !s.aborted)).toBe(true);
     await act(async () => go({ engagement: "eng_1", period: "2026-10", view: "overview", params: {} }));
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
     expect(brief.every((s) => s.aborted)).toBe(true);
-    const overview = signals.slice(-15);
+    // The brief's thirteen waiting calls were never sent; the overview has its own two slots.
+    const overview = signals.slice(before + 2);
+    expect(overview).toHaveLength(2);
     expect(overview.every((s) => !s.aborted)).toBe(true);
   });
 });

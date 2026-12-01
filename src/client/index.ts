@@ -13,6 +13,8 @@
  *   `waking` so the shell can say so. Only past that budget does the call fail.
  * - `within(signal)` scopes a client to one page: every call it starts ends when the page
  *   does, so a page left early frees the service for the next one.
+ * - A page has at most `recipeConcurrency` (2) recipe calls at the service; the rest wait
+ *   unsent, so the 15 s timeout measures the service, not this page's own queue.
  */
 
 import {
@@ -85,7 +87,57 @@ export interface ClientOptions {
   coldAfterMs?: number;
   /** A cold call still unanswered after this long reports `waking` (default 3 s). */
   wakeNoticeMs?: number;
+  /**
+   * How many recipe calls one page (or the root client) has at the service at once
+   * (default 2). The rest wait their turn unsent, so their timeout starts only when they
+   * are sent, and a page left early drops them without asking.
+   */
+  recipeConcurrency?: number;
   now?: () => number;
+}
+
+/**
+ * At most `limit` holders at once; the rest wait in order. A finished holder hands its
+ * slot straight to the next waiter, so a newcomer can never jump the line, and a waiter
+ * whose signal aborts leaves the line without ever holding a slot.
+ */
+class Admission {
+  private active = 0;
+  private readonly line: Array<() => void> = [];
+
+  constructor(private readonly limit: number) {}
+
+  enter(signal?: AbortSignal): Promise<() => void> {
+    if (signal?.aborted) return Promise.reject(abortError(signal));
+    if (this.active < this.limit) {
+      this.active++;
+      return Promise.resolve(this.release());
+    }
+    return new Promise((resolve, reject) => {
+      const leave = () => {
+        const at = this.line.indexOf(turn);
+        if (at >= 0) this.line.splice(at, 1);
+        reject(abortError(signal!));
+      };
+      const turn = () => {
+        signal?.removeEventListener("abort", leave);
+        resolve(this.release());
+      };
+      this.line.push(turn);
+      signal?.addEventListener("abort", leave, { once: true });
+    });
+  }
+
+  private release(): () => void {
+    let done = false;
+    return () => {
+      if (done) return;
+      done = true;
+      const next = this.line.shift();
+      if (next) next();
+      else this.active--;
+    };
+  }
 }
 
 interface Shared {
@@ -135,6 +187,8 @@ export class GatekeeperClient {
   /** The page this view of the client belongs to; none on the root. */
   private scope?: AbortSignal;
   private origin?: GatekeeperClient;
+  /** This page's recipe slots; each `within` view gets its own. */
+  private admission: Admission;
 
   constructor(private readonly options: ClientOptions) {
     this.fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
@@ -142,6 +196,11 @@ export class GatekeeperClient {
     this.random = options.random ?? Math.random;
     this.now = options.now ?? Date.now;
     this.shared = { wake: { k: "idle" }, cold: 0, listeners: new Set() };
+    this.admission = this.newAdmission();
+  }
+
+  private newAdmission(): Admission {
+    return new Admission(Math.max(1, this.options.recipeConcurrency ?? 2));
   }
 
   /**
@@ -154,6 +213,7 @@ export class GatekeeperClient {
     const scoped = Object.create(this) as GatekeeperClient;
     scoped.scope = anySignal([this.scope, signal]);
     scoped.origin = this.root;
+    scoped.admission = this.newAdmission();
     return scoped;
   }
 
@@ -206,7 +266,13 @@ export class GatekeeperClient {
     signal?: AbortSignal,
   ): Promise<RecipeResult> {
     const path = `/portal/api/e/${segment(engagement)}/${segment(period)}/${segment(key)}`;
-    return this.get(path, params, signal).then((body) => parseRecipe(body, key));
+    // Admitted before it is sent: a waiting call holds no request and runs no timer.
+    const leave = await this.admission.enter(anySignal([this.scope, signal]));
+    try {
+      return parseRecipe(await this.get(path, params, signal), key);
+    } finally {
+      leave();
+    }
   }
 
   private async get(
@@ -297,6 +363,8 @@ export class GatekeeperClient {
   /** `waking` holds the time left to the wake deadline while the service is waking. */
   private async once(url: URL, fresh: boolean, waking: number | undefined, outer?: AbortSignal): Promise<Response> {
     const token = await this.options.getToken(fresh);
+    // A page left while the token was fetched: its abort fired before the listener below.
+    if (outer?.aborted) throw abortError(outer);
     // A waking service gets the long timeout on every attempt, never far past the wake
     // deadline (but never so short an attempt cannot finish a warm call).
     const timeout =
