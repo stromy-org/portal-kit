@@ -43,6 +43,13 @@ export interface AuthOptions {
 export interface Session {
   account: AccountInfo;
   token(fresh?: boolean): Promise<string>;
+  /**
+   * Asks Entra for a fresh sign-in (`prompt=login`) and comes back through the redirect
+   * page. For a service that refuses a sign-in older than its own limit: a silent token
+   * keeps the Entra session's original sign-in time, so only a new interactive sign-in
+   * moves it. The page navigates away; the promise never settles in a browser.
+   */
+  reauthenticate(): Promise<void>;
   signOut(): Promise<void>;
 }
 
@@ -129,6 +136,10 @@ export async function startSession(options: AuthOptions): Promise<{
         }
         throw error;
       }
+    },
+    async reauthenticate() {
+      await client.acquireTokenRedirect({ scopes, account, prompt: PromptValue.LOGIN });
+      return new Promise<void>(() => {});
     },
     signOut: () => {
       // A person who signed out sees the Sign in page in this tab, not a silent return.
