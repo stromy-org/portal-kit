@@ -41,7 +41,8 @@ function fakeClient(opts: {
       calls.push(`silent:${r.forceRefresh}`);
       return (opts.silent ?? (async () => ({ accessToken: "at" })))();
     },
-    acquireTokenRedirect: async () => void calls.push("acquireTokenRedirect"),
+    acquireTokenRedirect: async (r: { prompt?: string }) =>
+      void calls.push(`acquireTokenRedirect${r.prompt ? `:prompt=${r.prompt}` : ""}`),
     logoutRedirect: async () => void calls.push("logoutRedirect"),
   };
   return { client, calls };
@@ -137,6 +138,20 @@ describe("auth", () => {
     const out = await startSession({ ...OPTIONS, storage, createClient: () => after.client as never });
     expect(out.session).toBeNull();
     expect(after.calls).toEqual(["initialize", "handleRedirectPromise"]);
+  });
+
+  it("asks for a fresh interactive sign-in when a service refuses an old one", async () => {
+    const account = { homeAccountId: "a" };
+    const signedIn = fakeClient({ accounts: [account] });
+    const { session } = await startSession({
+      ...OPTIONS,
+      storage: memoryStorage(),
+      createClient: () => signedIn.client as never,
+    });
+    void session?.reauthenticate();
+    await Promise.resolve();
+    expect(signedIn.calls).toContain("acquireTokenRedirect:prompt=login");
+    expect(signedIn.calls.some((c) => c.startsWith("silent"))).toBe(false);
   });
 
   it("still surfaces a redirect error that no automatic attempt caused", async () => {

@@ -3,6 +3,14 @@
 All notable changes to `@stromy/portal-kit`. Each release is a tag cut by `release.yml`
 from the `version` in `package.json`.
 
+## v0.11.0 — 2026-12-08
+
+- `Session.reauthenticate()` asks Entra for a fresh sign-in (`prompt=login`) and comes back
+  through the redirect page. A service that refuses a sign-in older than its own limit
+  (the client dashboard's 8-hour absolute session, ORG-PLAN-789) otherwise left the reader
+  stuck: a silent or forced-refresh token keeps the Entra session's original `auth_time`,
+  so every retry was refused again.
+
 ## v0.10.0 — 2026-12-01
 
 - A page sends at most two recipe calls at once (`recipeConcurrency`, default 2; ORG-PLAN-605
