@@ -1,0 +1,30 @@
+#:schema https://developers.openai.com/codex/config-schema.json
+
+# Codex project configuration
+# AGENTS.md is auto-loaded as primary instructions.
+
+# ── Instructions ───────────────────────────────────────────
+# If AGENTS.md is missing, try CLAUDE.md or GEMINI.md
+project_doc_fallback_filenames = ["CLAUDE.md", "GEMINI.md"]
+
+# ── Approval & Sandbox ────────────────────────────────────
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+# ── Reasoning ──────────────────────────────────────────────
+model_reasoning_effort = "high"
+
+# ── Web Search ─────────────────────────────────────────────
+web_search = "cached"
+
+# ── Model ──────────────────────────────────────────────────
+# No model pin: Codex uses the operator's own default (~/.codex/config.toml).
+# The `[agent] model` pin this template used to ship broke when OpenAI retired
+# that model on 2026-10-23 (ORG-PLAN-386); a pin here only rots. The comment
+# does not name the model, so the vendor-notice scan stops reading it as a pin.
+
+# ── MCP Servers ────────────────────────────────────────────
+# Declare [mcp_servers.*] entries here directly. Keep in sync with
+# .mcp.json / .gemini/settings.json / .agents/mcp.json by hand.
+
+# No MCP server is declared: this library needs none for its own work.
