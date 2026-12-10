@@ -15,8 +15,8 @@ const views = (onSelect = vi.fn()): BarLink[] => [
 ];
 
 describe("AppBar", () => {
-  it("is the banner, names its navigation landmarks and marks the current link", () => {
-    const { container } = render(
+  const full = () =>
+    render(
       <AppBar
         title="Intelligence"
         views={{ label: "Views", items: views() }}
@@ -30,25 +30,38 @@ describe("AppBar", () => {
         user={{ who: "Test reader", onSignOut: () => {} }}
       />,
     );
+
+  it("is the page's banner landmark", () => {
+    full();
     expect(screen.getByRole("banner")).toBeTruthy();
-    const tabs = container.querySelector("nav.pk-bar__views")!;
-    expect(tabs.getAttribute("aria-label")).toBe("Views");
-    expect(tabs.querySelector('[aria-current="page"]')!.textContent).toBe("Overview");
-    const sw = container.querySelector("nav.pk-bar__switch")!;
-    expect(sw.getAttribute("aria-label")).toBe("Engagement");
-    expect(sw.querySelector('[aria-current="page"]')!.textContent).toBe("Engagement 1");
-    expect(sw.querySelectorAll("a")).toHaveLength(2);
   });
 
-  it("the phone menu names the current view and closes when a link is chosen", () => {
+  it("names its navigation landmarks by the views and switch labels", () => {
+    const { container } = full();
+    expect(container.querySelector("nav.pk-bar__views")!.getAttribute("aria-label")).toBe("Views");
+    expect(container.querySelector("nav.pk-bar__switch")!.getAttribute("aria-label")).toBe("Engagement");
+    expect(container.querySelectorAll("nav.pk-bar__switch a")).toHaveLength(2);
+  });
+
+  it("marks the current view and the current switch item with aria-current", () => {
+    const { container } = full();
+    expect(container.querySelector('nav.pk-bar__views [aria-current="page"]')!.textContent).toBe("Overview");
+    expect(container.querySelector('nav.pk-bar__switch [aria-current="page"]')!.textContent).toBe("Engagement 1");
+    expect(container.querySelectorAll('[aria-current="page"]')).toHaveLength(3); // tabs, phone menu, switch
+  });
+
+  it("the phone menu's summary names the current view", () => {
+    const { container } = render(<AppBar title="Intelligence" views={{ label: "Views", items: views() }} />);
+    expect(container.querySelector("details.pk-bar__menu > summary")!.textContent).toBe("Views: Overview");
+  });
+
+  it("one click on a menu link closes the menu, calls onSelect and cancels the default navigation", () => {
     const chosen = vi.fn();
     const { container } = render(<AppBar title="Intelligence" views={{ label: "Views", items: views(chosen) }} />);
     const menu = container.querySelector<HTMLDetailsElement>("details.pk-bar__menu")!;
-    expect(menu.querySelector("summary")!.textContent).toBe("Views: Overview");
     menu.open = true;
-    const link = menu.querySelector<HTMLAnchorElement>('a[href="/app/e/p/briefs"]')!;
     const event = new MouseEvent("click", { bubbles: true, cancelable: true });
-    link.dispatchEvent(event);
+    menu.querySelector<HTMLAnchorElement>('a[href="/app/e/p/briefs"]')!.dispatchEvent(event);
     expect(menu.open).toBe(false);
     expect(chosen).toHaveBeenCalledWith("briefs");
     expect(event.defaultPrevented).toBe(true);
@@ -80,14 +93,18 @@ describe("AppBar", () => {
     expect(container.querySelector("details.pk-bar__menu")).toBeNull();
   });
 
-  it("titleAs h1 makes the title the page heading; align picks the width class", () => {
-    const { container } = render(<AppBar title="Arctische Storm" titleAs="h1" align="full" />);
+  it("titleAs h1 makes the title the page heading; the default is no heading", () => {
+    render(<AppBar title="Arctische Storm" titleAs="h1" />);
     expect(screen.getByRole("heading", { level: 1, name: "Arctische Storm" })).toBeTruthy();
-    expect(container.querySelector("header")!.className).toBe("pk-bar pk-bar--full");
     cleanup();
-    const other = render(<AppBar title="Intelligence" />);
+    render(<AppBar title="Intelligence" />);
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
-    expect(other.container.querySelector("header")!.className).toBe("pk-bar pk-bar--content");
+  });
+
+  it("align picks the width class, content by default", () => {
+    expect(render(<AppBar title="A" align="full" />).container.querySelector("header")!.className).toBe("pk-bar pk-bar--full");
+    cleanup();
+    expect(render(<AppBar title="B" />).container.querySelector("header")!.className).toBe("pk-bar pk-bar--content");
   });
 });
 
