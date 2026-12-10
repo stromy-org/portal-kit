@@ -3,6 +3,24 @@
 All notable changes to `@stromy/portal-kit`. Each release is a tag cut by `release.yml`
 from the `version` in `package.json`.
 
+## v0.12.0 — 2026-12-10
+
+One app bar and sign-in card for every portal (ORG-PLAN-823). Three shells had each made
+their own bar and drifted apart; the bar, its phone layout and the sign-in card now live
+here, and a shell passes only its title, links, switch, tools and reader.
+
+- `AppBar`: the product mark and title (`titleAs="h1"` when the bar names the page), the
+  views as tabs on a desktop and as a menu naming the current view on a phone, an
+  exclusive switch (shown with two or more items), page tools and the reader with Sign
+  out. `align="content"` lines the bar up with the page column; `"full"` spans the window.
+  Links are real addresses; `onSelect` navigates in the app instead. Colours are the
+  tenant theme's `--pk-*` tokens through bar-scoped `--pk-bar-*` variables.
+- `SignInCard` and the `.pk-signin` classes, which static pages use too.
+- `surfaceTone`, `applySurfaceTone`, `clearSurfaceTone`: a page may hand the bar its own
+  background (the campaign reports do). Only an opaque `rgb()` is kept, rebuilt from its
+  channels; the root gets `data-pk-tone` and `--pk-tone-bg` through CSSOM, and the bar
+  switches to a readable ink. Moved from the client dashboard's `reportTone`.
+
 ## v0.11.0 — 2026-12-08
 
 - `Session.reauthenticate()` asks Entra for a fresh sign-in (`prompt=login`) and comes back

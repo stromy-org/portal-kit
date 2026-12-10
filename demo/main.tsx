@@ -11,6 +11,7 @@ import { useEffect, useState } from "preact/hooks";
 import "../src/styles/kit.css";
 import "./demo.css";
 import {
+  AppBar,
   applyTheme,
   BarChart,
   byRows,
@@ -260,26 +261,21 @@ function App() {
   const settled = (title: string) => () => router.settled(title);
   return (
     <>
-      <header>
-        <nav aria-label="Views">
-          {route.engagement && route.period && (
-            <>
-              <a href={router.href({ ...route, view: "overview", params: {} })} onClick={(e) => (e.preventDefault(), go({ ...route, view: "overview", params: {} }))}>
-                Overview
-              </a>{" "}
-              <a href={router.href({ ...route, view: "evidence", params: {} })} onClick={(e) => (e.preventDefault(), go({ ...route, view: "evidence", params: {} }))}>
-                Evidence
-              </a>{" "}
-              <a href={router.href({ ...route, view: "visuals", params: {} })} onClick={(e) => (e.preventDefault(), go({ ...route, view: "visuals", params: {} }))}>
-                Visuals
-              </a>{" "}
-              <a href={router.href({ ...route, view: "interaction", params: {} })} onClick={(e) => (e.preventDefault(), go({ ...route, view: "interaction", params: {} }))}>
-                Interaction
-              </a>
-            </>
-          )}
-        </nav>
-      </header>
+      <AppBar
+        title="Demo portal"
+        views={
+          route.engagement && route.period
+            ? {
+                label: "Views",
+                items: (["overview", "evidence", "visuals", "interaction"] as const).map((id) => {
+                  const target = { ...route, view: id, params: {} };
+                  return { key: id, label: id[0]!.toUpperCase() + id.slice(1), href: router.href(target), current: route.view === id, onSelect: () => go(target) };
+                }),
+              }
+            : undefined
+        }
+        user={{ who: "Test reader", onSignOut: () => {} }}
+      />
       <main id="main">
         <WakeNotice client={client} />
         {problem && <p role="status" data-problem={problem}>The portal could not load ({problem}).</p>}

@@ -696,3 +696,102 @@ path.pk-line[class*="pk-series-"] { fill: none; }
 @media print {
   .pk-tip, .pk-chart__tools, .pk-range-controls { display: none; }
 }
+
+/* The app bar (ORG-PLAN-823), shared by every portal. Bar-scoped colours default to the
+   tenant theme; a page that opts into its own surface (applySurfaceTone) sets data-pk-tone
+   on the root and the bar takes that surface with a readable ink. One row on a desktop; on
+   a phone the title row, then the views menu and the switch on one row, then the tools. */
+.pk-bar {
+  --pk-bar-bg: var(--pk-surface);
+  --pk-bar-ink: var(--pk-ink);
+  --pk-bar-muted: var(--pk-muted);
+  --pk-bar-line: var(--pk-rule);
+  --pk-bar-hover: var(--pk-tint);
+  --pk-bar-mark: var(--pk-primary);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  border-bottom: 1px solid var(--pk-bar-line);
+  background: var(--pk-bar-bg);
+  color: var(--pk-bar-ink);
+}
+.pk-bar__inner {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pk-space-2) var(--pk-space-5);
+  min-height: 3.5rem;
+  padding: 0 var(--pk-space-5);
+}
+.pk-bar--content .pk-bar__inner {
+  max-width: var(--pk-content-max);
+  margin: 0 auto;
+  padding: 0 var(--pk-space-6);
+}
+.pk-bar__title { display: flex; align-items: center; gap: var(--pk-space-2); min-width: 0; }
+.pk-bar__mark { flex: none; display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--pk-bar-mark, var(--pk-primary)); }
+.pk-bar__name { margin: 0; overflow: hidden; color: var(--pk-bar-ink); font-family: var(--pk-font-body); font-size: var(--pk-text-base); font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.pk-bar__views { display: flex; flex: 1; align-self: stretch; gap: var(--pk-space-1); min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pk-bar__views > a { display: flex; align-items: center; padding: 0 var(--pk-space-3); border-bottom: 2px solid transparent; color: var(--pk-bar-muted); font-size: var(--pk-text-sm); font-weight: 500; text-decoration: none; white-space: nowrap; }
+.pk-bar__views > a:hover { color: var(--pk-bar-ink); }
+.pk-bar__views > a[aria-current="page"] { border-bottom-color: var(--pk-bar-mark); color: var(--pk-bar-ink); font-weight: 600; }
+.pk-bar__menu { display: none; position: relative; }
+.pk-bar__menu > summary { display: inline-flex; align-items: center; gap: var(--pk-space-2); min-height: 32px; padding: 0 var(--pk-space-3); border: 1px solid var(--pk-bar-line); border-radius: var(--pk-radius-sm); color: var(--pk-bar-ink); font-size: var(--pk-text-sm); font-weight: 600; list-style: none; cursor: pointer; white-space: nowrap; }
+.pk-bar__menu > summary::-webkit-details-marker { display: none; }
+.pk-bar__menu > summary::after { content: "▾"; color: var(--pk-bar-muted); font-size: var(--pk-text-xs); }
+.pk-bar__menu[open] > summary::after { content: "▴"; }
+.pk-bar__menu > nav { position: absolute; top: calc(100% + 4px); left: 0; z-index: 6; display: flex; flex-direction: column; min-width: 14rem; padding: var(--pk-space-1); border: 1px solid var(--pk-bar-line); border-radius: var(--pk-radius-sm); background: var(--pk-bar-bg); box-shadow: var(--pk-shadow); }
+.pk-bar__menu > nav > a { padding: var(--pk-space-2) var(--pk-space-3); border-left: 3px solid transparent; border-radius: 0 4px 4px 0; color: var(--pk-bar-ink); font-size: var(--pk-text-sm); text-decoration: none; }
+.pk-bar__menu > nav > a:hover { background: var(--pk-bar-hover); }
+.pk-bar__menu > nav > a[aria-current="page"] { border-left-color: var(--pk-bar-mark); font-weight: 600; }
+.pk-bar__switch { display: flex; align-items: center; min-width: 0; }
+.pk-bar__switch > .pk-segmented { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.pk-bar__switch > .pk-segmented > a { display: inline-flex; align-items: center; white-space: nowrap; }
+.pk-bar__label { margin-right: var(--pk-space-2); color: var(--pk-bar-muted); font-size: var(--pk-text-xs); font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+.pk-bar__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pk-space-2) var(--pk-space-4); margin-left: auto; color: var(--pk-bar-muted); font-size: var(--pk-text-sm); }
+.pk-bar__tools p { margin: 0; }
+.pk-bar__user { display: flex; align-items: center; gap: var(--pk-space-3); margin-left: auto; padding-left: var(--pk-space-4); border-left: 1px solid var(--pk-bar-line); }
+.pk-bar__tools + .pk-bar__user { margin-left: 0; }
+.pk-bar .pk-who { color: var(--pk-bar-muted); font-size: var(--pk-text-sm); white-space: nowrap; }
+.pk-bar button { padding: 0.3rem 0.75rem; border: 1px solid var(--pk-bar-line); border-radius: var(--pk-radius-sm); background: transparent; color: var(--pk-bar-ink); font: inherit; font-size: var(--pk-text-sm); font-weight: 500; cursor: pointer; }
+.pk-bar button:hover { background: var(--pk-bar-hover); }
+
+/* A page's own surface (applySurfaceTone): the page and the bar take it. */
+html[data-pk-tone] body { background: var(--pk-tone-bg); }
+html[data-pk-tone] .pk-bar { --pk-bar-bg: var(--pk-tone-bg); }
+html[data-pk-tone="dark"] .pk-bar { --pk-bar-ink: #f4f6f8; --pk-bar-muted: #b9c2cc; --pk-bar-line: rgb(255 255 255 / 0.16); --pk-bar-hover: rgb(255 255 255 / 0.08); --pk-bar-mark: var(--pk-bar-ink); }
+html[data-pk-tone="light"] .pk-bar { --pk-bar-ink: #14181d; --pk-bar-muted: #4b5560; --pk-bar-line: rgb(0 0 0 / 0.12); --pk-bar-hover: rgb(0 0 0 / 0.05); --pk-bar-mark: var(--pk-bar-ink); }
+html[data-pk-tone] .pk-bar .pk-segmented { border-color: var(--pk-bar-line); background: var(--pk-bar-hover); }
+html[data-pk-tone] .pk-bar .pk-segmented > a { color: var(--pk-bar-muted); }
+html[data-pk-tone] .pk-bar .pk-segmented > a:hover { color: var(--pk-bar-ink); }
+html[data-pk-tone] .pk-bar .pk-segmented > a[aria-current="page"] { background: var(--pk-bar-ink); color: var(--pk-tone-bg); box-shadow: none; }
+
+@media (max-width: 60rem) {
+  .pk-bar { position: static; }
+  .pk-bar__inner, .pk-bar--content .pk-bar__inner { gap: 0 var(--pk-space-3); padding: var(--pk-space-2) var(--pk-space-4); }
+  /* Row one: the title and Sign out. A zero-height break, then the navigation row. */
+  .pk-bar__inner::after { content: ""; order: 3; flex-basis: 100%; height: 0; }
+  .pk-bar__title { order: 1; flex: 1; }
+  .pk-bar__user { order: 2; margin-left: 0; padding-left: 0; border-left: 0; }
+  .pk-bar__user .pk-who { display: none; }
+  .pk-bar__views { display: none; }
+  .pk-bar__menu, .pk-bar__switch, .pk-bar__tools { margin-top: var(--pk-space-2); }
+  .pk-bar__menu { display: block; order: 4; }
+  .pk-bar__switch { order: 5; flex: 1 1 12rem; }
+  .pk-bar__switch > .pk-segmented { width: 100%; }
+  .pk-bar__switch > .pk-segmented > a { flex: 1; justify-content: center; }
+  .pk-bar__label { display: none; }
+  .pk-bar__tools { order: 6; flex-basis: 100%; justify-content: space-between; margin-left: 0; }
+}
+
+/* The sign-in card: the Preact SignInCard and static pages use the same classes. */
+.pk-signin { box-sizing: border-box; max-width: 26rem; margin: 4rem auto; padding: var(--pk-space-6) var(--pk-space-5); border: 1px solid var(--pk-rule-soft); border-radius: var(--pk-radius); background: var(--pk-surface); box-shadow: var(--pk-shadow); text-align: center; }
+.pk-signin__product { display: flex; justify-content: center; align-items: center; gap: var(--pk-space-2); margin: 0 0 var(--pk-space-4); color: var(--pk-ink); font-size: var(--pk-text-sm); font-weight: 700; letter-spacing: -0.01em; }
+.pk-signin h1 { margin: 0 0 var(--pk-space-2); font-size: var(--pk-text-xl); }
+.pk-signin p { margin: 0 0 var(--pk-space-5); color: var(--pk-muted); }
+.pk-signin .pk-signin__product { color: var(--pk-ink); margin-bottom: var(--pk-space-4); }
+.pk-signin .pk-button { display: inline-flex; align-items: center; justify-content: center; }
+@media (max-width: 30rem) {
+  .pk-signin { margin: var(--pk-space-6) var(--pk-space-4); }
+}
