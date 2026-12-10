@@ -196,6 +196,9 @@ test("the shared app bar: zero CSP violations and no axe violations on a desktop
     await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
     const axe = await new AxeBuilder({ page }).include("header.pk-bar").analyze();
     expect(axe.violations.map((v) => v.id)).toEqual([]);
+    // The shipped kit.css is what lays the bar out: sticky with tabs on a desktop, static with the menu on a phone.
+    const position = await page.locator("header.pk-bar").evaluate((el) => getComputedStyle(el).position);
+    expect(position).toBe(width > 960 ? "sticky" : "static");
   }
   // On the phone the tabs give way to the menu, which names the current view and navigates.
   const tabs = page.locator("nav.pk-bar__views");
@@ -203,6 +206,9 @@ test("the shared app bar: zero CSP violations and no axe violations on a desktop
   const summary = page.locator("details.pk-bar__menu > summary");
   await expect(summary).toHaveText("Views: Overview");
   await summary.click();
+  await expect(page.locator("details.pk-bar__menu")).toHaveAttribute("open", "");
+  const open = await new AxeBuilder({ page }).include("header.pk-bar").analyze();
+  expect(open.violations.map((v) => v.id)).toEqual([]);
   await page.locator("details.pk-bar__menu").getByRole("link", { name: "Evidence" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Evidence" })).toBeVisible();
   await expect(page.locator("details.pk-bar__menu")).not.toHaveAttribute("open", "");

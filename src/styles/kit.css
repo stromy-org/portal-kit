@@ -769,17 +769,20 @@ html[data-pk-tone] .pk-bar .pk-segmented > a[aria-current="page"] { background: 
 
 @media (max-width: 60rem) {
   .pk-bar { position: static; }
-  .pk-bar__inner, .pk-bar--content .pk-bar__inner { gap: var(--pk-space-2) var(--pk-space-3); padding: var(--pk-space-2) var(--pk-space-4); }
+  .pk-bar__inner, .pk-bar--content .pk-bar__inner { gap: 0 var(--pk-space-3); padding: var(--pk-space-2) var(--pk-space-4); }
+  /* Row one: the title and Sign out. A zero-height break, then the navigation row. */
+  .pk-bar__inner::after { content: ""; order: 3; flex-basis: 100%; height: 0; }
   .pk-bar__title { order: 1; flex: 1; }
   .pk-bar__user { order: 2; margin-left: 0; padding-left: 0; border-left: 0; }
   .pk-bar__user .pk-who { display: none; }
   .pk-bar__views { display: none; }
-  .pk-bar__menu { display: block; order: 3; }
-  .pk-bar__switch { order: 4; flex: 1 1 12rem; }
+  .pk-bar__menu, .pk-bar__switch, .pk-bar__tools { margin-top: var(--pk-space-2); }
+  .pk-bar__menu { display: block; order: 4; }
+  .pk-bar__switch { order: 5; flex: 1 1 12rem; }
   .pk-bar__switch > .pk-segmented { width: 100%; }
   .pk-bar__switch > .pk-segmented > a { flex: 1; justify-content: center; }
   .pk-bar__label { display: none; }
-  .pk-bar__tools { order: 5; flex-basis: 100%; justify-content: space-between; margin-left: 0; }
+  .pk-bar__tools { order: 6; flex-basis: 100%; justify-content: space-between; margin-left: 0; }
 }
 
 /* The sign-in card: the Preact SignInCard and static pages use the same classes. */
@@ -788,6 +791,7 @@ html[data-pk-tone] .pk-bar .pk-segmented > a[aria-current="page"] { background: 
 .pk-signin h1 { margin: 0 0 var(--pk-space-2); font-size: var(--pk-text-xl); }
 .pk-signin p { margin: 0 0 var(--pk-space-5); color: var(--pk-muted); }
 .pk-signin .pk-signin__product { color: var(--pk-ink); margin-bottom: var(--pk-space-4); }
+.pk-signin .pk-button { display: inline-flex; align-items: center; justify-content: center; }
 @media (max-width: 30rem) {
   .pk-signin { margin: var(--pk-space-6) var(--pk-space-4); }
 }
