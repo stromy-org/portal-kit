@@ -1,0 +1,14 @@
+# Suite contract for portal-kit (arbiter R1): the unit and component suite CI runs
+# as `npm test` (vitest, happy-dom). The floor is the count observed locally on the
+# adopting commit; raise it as tests are added, never lower it silently.
+# The Playwright specs (e2e/**) run as separate CI steps and are not counted here.
+version: 1
+suites:
+  - id: unit
+    owner: stromy-org/portal-kit
+    tier: deterministic
+    surface: pr
+    paths: ["tests/**/*.test.ts", "tests/**/*.test.tsx"]
+    source_inputs: ["src/**", "scripts/**", "package.json", "package-lock.json", "vitest.config.ts"]
+    required: true
+    minimum_executed: 137
