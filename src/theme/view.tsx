@@ -77,17 +77,19 @@ function useBarColours(inside: { current: HTMLElement | null }): { bg: Rgb; ink:
 
 /**
  * The tenant in the bar: its logo for this bar when there is one and it reads there
- * (`logoReads`), else its name in text.
+ * (`logoReads`), else its name in text. `data-shows` says which once that is settled.
  */
 export function TenantMark({ tenant }: { tenant: TenantBrand }) {
   const box = useRef<HTMLSpanElement>(null);
   const colours = useBarColours(box);
-  const [logo, setLogo] = useState<TenantLogo | null>(null);
+  /** Undefined until it is known what this bar can show. */
+  const [logo, setLogo] = useState<TenantLogo | null | undefined>();
   const key = colours && [...colours.bg, ...colours.ink].join();
   useEffect(() => {
+    if (!colours) return;
     let live = true;
     // The variant drawn for this kind of bar, never the other one.
-    const found = colours && tenant.logo[isDark(colours.bg) ? "dark" : "light"];
+    const found = tenant.logo[isDark(colours.bg) ? "dark" : "light"];
     if (!found) setLogo(null);
     else void readsOnBar(found, colours.bg, colours.ink).then((ok) => live && setLogo(ok ? found : null));
     return () => {
@@ -95,7 +97,7 @@ export function TenantMark({ tenant }: { tenant: TenantBrand }) {
     };
   }, [tenant, key]);
   return (
-    <span class="pk-bar__tenant" ref={box}>
+    <span class="pk-bar__tenant" ref={box} data-shows={logo === undefined ? undefined : logo ? "logo" : "name"}>
       {logo?.kind === "png" && <img class="pk-bar__logo" src={logo.src} alt={tenant.name} />}
       {logo?.kind === "svg" && <InlineLogo logo={logo} name={tenant.name} />}
       {!logo && (

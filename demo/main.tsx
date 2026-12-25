@@ -12,7 +12,6 @@ import "../src/styles/kit.css";
 import "./demo.css";
 import {
   AppBar,
-  applyTheme,
   BarChart,
   byRows,
   createAnnouncer,
@@ -31,10 +30,10 @@ import {
   PanelFrame,
   type Route,
   Router,
-  safeTheme,
   Sparkline,
   type Theme,
   usePanel,
+  useTenantTheme,
   WakeNotice,
 } from "../src/index.ts";
 
@@ -245,9 +244,9 @@ function App() {
   const [nav, setNav] = useState<Nav | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [router] = useState(() => new Router({ onChange: (r) => setRoute(r), announce }));
+  const { tenant } = useTenantTheme(client, NEUTRAL);
   useEffect(() => {
     router.start();
-    client.brand().then((b) => applyTheme(safeTheme(b, NEUTRAL)), () => applyTheme(NEUTRAL));
     client.nav().then(setNav, (e: Error) => setProblem(e.name === "GatekeeperError" ? (e as { kind?: string }).kind ?? "error" : "error"));
     return () => router.stop();
   }, []);
@@ -263,6 +262,7 @@ function App() {
     <>
       <AppBar
         title="Demo portal"
+        tenant={tenant}
         views={
           route.engagement && route.period
             ? {
