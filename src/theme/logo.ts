@@ -165,7 +165,7 @@ function styleText(raw: Raw): string {
 function clean(raw: Raw, rules: Rule[]): SvgNode {
   const attrs: Record<string, string> = {};
   for (const [name, value] of Object.entries(raw.attrs)) {
-    if (SVG_ATTRIBUTES.has(name)) attrs[name] = safeValue(unescapeXml(value));
+    if (SVG_ATTRIBUTES.has(name) || name.startsWith("on")) attrs[name] = safeValue(unescapeXml(value));
     else if (name === "href" || name === "xlink:href") {
       if (!LOCAL_REF.test(value)) throw new Refused("reference");
       attrs.href = value;

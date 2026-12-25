@@ -163,7 +163,7 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
   else root.style.setProperty("--pk-radius", `${theme.radius}px`);
   mark(root, "data-pk-accent", theme.accentDevice === "none" ? undefined : theme.accentDevice);
   const { surface } = theme.colors;
-  mark(root, "data-pk-surface", surface && luminance(surface) < DARK_BELOW ? "dark" : undefined);
+  
 }
 
 /** A surface below this WCAG relative luminance is dark (the app bar's tone uses the same line). */
