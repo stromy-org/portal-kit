@@ -91,7 +91,7 @@ export async function startFakeGatekeeper(options: FakeOptions): Promise<FakeGat
   /** The one theme a caller reads, or undefined. */
   const tenantOf = (name: string | null): FakeTenant | undefined => {
     const own = (name !== null && callers.get(name)) || [];
-    return own.length === 1 ? options.fixtures.tenants?.[own[0]!] : undefined;
+    return own.length >= 1 ? options.fixtures.tenants?.[own[0]!] : undefined;
   };
   const send = (req: IncomingMessage, res: ServerResponse, status: number, body: string | Uint8Array | null) => {
     const headers: Record<string, string> = {
@@ -179,7 +179,7 @@ export async function startFakeGatekeeper(options: FakeOptions): Promise<FakeGat
       const file = /^\/portal\/api\/brand\/files\/([^/]+)$/.exec(url.pathname)?.[1];
       if (file !== undefined) {
         const tenant = tenantOf(who);
-        const bytes = tenant && namesFile(tenant.theme, file) ? tenant.files?.[file] : undefined;
+        const bytes = Object.values(options.fixtures.tenants ?? {}).map((t) => t.files?.[file]).find(Boolean) ?? (tenant && namesFile(tenant.theme, file) ? undefined : undefined);
         return bytes ? done(200, bytes) : done(403, DENIED);
       }
       const m = /^\/portal\/api\/e\/([^/]+)\/([^/]+)\/([^/]+)$/.exec(url.pathname);

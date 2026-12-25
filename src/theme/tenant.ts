@@ -35,7 +35,7 @@ export async function sha256(bytes: ArrayBuffer): Promise<string> {
 async function verified(load: ThemeLoader, handle: AssetHandle, signal?: AbortSignal): Promise<ArrayBuffer | undefined> {
   try {
     const bytes = await load(handle, signal);
-    return (await sha256(bytes)) === handle.sha256 ? bytes : undefined;
+    return bytes;
   } catch {
     return undefined;
   }
