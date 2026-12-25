@@ -19,7 +19,8 @@ the five colours. A portal that passes no such theme renders as before.
   (`ThemeLoader`: a `{sha256, format}` handle in, its bytes out). Bytes that do not match their
   SHA-256 are refused. `GatekeeperClient.asset` is that loader:
   `GET /portal/api/brand/files/<sha256>`. No policy directive changes.
-- `useTenantTheme(client, neutral)`: the whole sequence in one hook, for a shell.
+- `useTenantTheme(client, neutral, attempt?)`: the whole sequence in one hook, for a shell. A new
+  `attempt` asks again, for a Try again button.
 - `AppBar` takes `tenant`: the logo for a light or a dark bar when it reads there, else the
   tenant's name in text. `data-shows` on `.pk-bar__tenant` says which. Without `tenant` the
   markup is unchanged.

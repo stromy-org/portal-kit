@@ -1,10 +1,10 @@
 /** A tenant's compiled theme: what is read, what falls back alone, and what never gets drawn. */
 import { createHash } from "node:crypto";
 
-import { cleanup, render } from "@testing-library/preact";
+import { act, cleanup, render } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apart, AppBar, applyTheme, type Brand, contrast, darkColours, GatekeeperClient, loadTheme, mixed, parseBrand, primaryText, safeTheme, secondSeries, type Theme, type ThemeLoader } from "../src/index.ts";
+import { apart, AppBar, applyTheme, type Brand, contrast, darkColours, GatekeeperClient, loadTheme, mixed, parseBrand, primaryText, safeTheme, secondSeries, type Theme, type ThemeLoader, useTenantTheme } from "../src/index.ts";
 import { drawSvg, logoReads, readPng, readSvg, type TenantLogo } from "../src/theme/logo.ts";
 
 const NEUTRAL: Theme = {
@@ -277,6 +277,30 @@ describe("loading its files", () => {
     expect(await loading).toBeNull();
     expect(added.size).toBe(0);
     expect(heading()).toBe(NEUTRAL.fonts.font_heading);
+  });
+});
+
+describe("the hook a shell calls", () => {
+  it("asks once for a client, again on a new attempt, and stays neutral when the call fails", async () => {
+    const brand = vi.fn(async (): Promise<Brand> => brandOf({ ...FILE, logo: undefined, fonts: undefined }));
+    brand.mockRejectedValueOnce(new Error("unavailable"));
+    const source = { brand, asset: async () => Promise.reject(new Error("none")) };
+    const Shell = ({ attempt }: { attempt: number }) => {
+      const { brand: answer, tenant } = useTenantTheme(source, NEUTRAL, attempt);
+      return <p>{`${answer?.footer ?? "-"} ${tenant?.name ?? "-"}`}</p>;
+    };
+    const settle = () => act(async () => new Promise((r) => setTimeout(r, 0)));
+    const { container, rerender } = render(<Shell attempt={0} />);
+    await settle();
+    expect(container.textContent).toBe("- -");
+    expect(document.documentElement.style.getPropertyValue("--pk-primary")).toBe(NEUTRAL.colors.primary);
+    rerender(<Shell attempt={0} />);
+    await settle();
+    expect(brand).toHaveBeenCalledTimes(1);
+    rerender(<Shell attempt={1} />);
+    await vi.waitFor(() => expect(container.textContent).toBe("f Acme"));
+    expect(brand).toHaveBeenCalledTimes(2);
+    expect(document.documentElement.style.getPropertyValue("--pk-primary")).toBe("#146665");
   });
 });
 

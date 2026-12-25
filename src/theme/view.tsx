@@ -24,9 +24,9 @@ export interface TenantTheme {
 /**
  * Asks for the signed-in reader's theme once, applies it over `neutral`, then loads its
  * fonts and logo. Without a theme (none stored, several tenants, a failed call) the page
- * keeps the neutral look.
+ * keeps the neutral look. A shell with a Try again passes a new `attempt` to ask once more.
  */
-export function useTenantTheme(source: ThemeSource, neutral: Theme): TenantTheme {
+export function useTenantTheme(source: ThemeSource, neutral: Theme, attempt = 0): TenantTheme {
   const [found, setFound] = useState<TenantTheme>({ brand: null, tenant: null });
   useEffect(() => {
     const page = new AbortController();
@@ -45,7 +45,7 @@ export function useTenantTheme(source: ThemeSource, neutral: Theme): TenantTheme
       },
     );
     return () => page.abort();
-  }, [source]);
+  }, [source, attempt]);
   return found;
 }
 
