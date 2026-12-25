@@ -8,6 +8,9 @@
  */
 import type { ComponentChildren } from "preact";
 
+import type { TenantBrand } from "../theme/tenant.ts";
+import { TenantMark } from "../theme/view.tsx";
+
 /** One link in the bar: a view, an engagement, a report. */
 export interface BarLink {
   /** Stable key for the list. */
@@ -29,6 +32,11 @@ export interface BarLinks {
 export interface AppBarProps {
   /** The product or brand name beside the mark. */
   title: ComponentChildren;
+  /**
+   * The signed-in reader's tenant (`useTenantTheme`): its logo, or its name in text, takes
+   * the place of the mark. Without one the bar is the product's own.
+   */
+  tenant?: TenantBrand | null;
   /** "h1" when the bar names the page (a reader with no heading of its own). Default "span". */
   titleAs?: "h1" | "span";
   /** "content" lines the bar up with the page column; "full" spans the window. Default "content". */
@@ -72,7 +80,7 @@ function links(items: BarLink[], close?: (e: MouseEvent) => void) {
 
 /** The app bar. One row on a desktop; on a phone, the title row then one row of navigation. */
 export function AppBar(props: AppBarProps) {
-  const { title, titleAs = "span", align = "content", views, switcher, tools, user } = props;
+  const { title, tenant, titleAs = "span", align = "content", views, switcher, tools, user } = props;
   const Name = titleAs;
   const showViews = Boolean(views && views.items.length);
   const current = views?.items.find((v) => v.current);
@@ -80,7 +88,7 @@ export function AppBar(props: AppBarProps) {
     <header class={`pk-bar pk-bar--${align}`}>
       <div class="pk-bar__inner">
         <div class="pk-bar__title">
-          <span class="pk-bar__mark" aria-hidden="true" />
+          {tenant ? <TenantMark tenant={tenant} /> : <span class="pk-bar__mark" aria-hidden="true" />}
           <Name class="pk-bar__name">{title}</Name>
         </div>
         {showViews && (

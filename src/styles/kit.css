@@ -55,8 +55,13 @@
   --pk-text-2xl: 2.125rem;
   --pk-leading: 1.5;
 
+  /* Every corner is a share of this one, so a tenant's radius reshapes the whole page and 0
+     squares it. The factors give the sizes above 0 the kit has always had: 10, 6, 4 and 3 px. */
   --pk-radius: 10px;
-  --pk-radius-sm: 6px;
+  --pk-radius-sm: calc(var(--pk-radius) * 0.6);
+  --pk-radius-xs: calc(var(--pk-radius) * 0.4);
+  --pk-radius-mark: calc(var(--pk-radius) * 0.3);
+  --pk-radius-pill: min(999px, calc(var(--pk-radius) * 999));
   /* The widest a page's content grows. */
   --pk-content-max: 80rem;
 }
@@ -340,7 +345,7 @@ a:hover {
   min-height: 28px;
   padding: 0.2rem 0.75rem;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--pk-radius-xs);
   background: none;
   color: var(--pk-muted);
   font: inherit;
@@ -638,7 +643,7 @@ path.pk-line[class*="pk-series-"] { fill: none; }
   max-width: 18rem;
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--pk-rule);
-  border-radius: 6px;
+  border-radius: var(--pk-radius-sm);
   background: var(--pk-surface);
   color: var(--pk-ink);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--pk-ink) 18%, transparent);
@@ -678,7 +683,7 @@ path.pk-line[class*="pk-series-"] { fill: none; }
   min-height: 24px;
   padding: 0.15rem 0.6rem;
   border: 1px solid var(--pk-rule);
-  border-radius: 999px;
+  border-radius: var(--pk-radius-pill);
   font-size: var(--pk-text-sm);
   background: var(--pk-surface);
   color: var(--pk-ink);
@@ -687,7 +692,7 @@ path.pk-line[class*="pk-series-"] { fill: none; }
 }
 .pk-legend__toggle[aria-pressed="false"] { color: var(--pk-muted); text-decoration: line-through; }
 .pk-legend__toggle[aria-pressed="false"] svg { opacity: 0.35; }
-.pk-range-controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; border: 1px solid var(--pk-rule); border-radius: 6px; margin: 0.5rem 0; padding: 0.4rem 0.75rem; }
+.pk-range-controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; border: 1px solid var(--pk-rule); border-radius: var(--pk-radius-sm); margin: 0.5rem 0; padding: 0.4rem 0.75rem; }
 .pk-range-controls legend { font-size: 0.9rem; font-weight: 600; padding: 0 0.25rem; }
 .pk-spark { display: inline-block; vertical-align: middle; }
 .pk-spark__line { stroke: var(--pk-primary); stroke-width: 1.5; }
@@ -696,6 +701,36 @@ path.pk-line[class*="pk-series-"] { fill: none; }
 @media print {
   .pk-tip, .pk-chart__tools, .pk-range-controls { display: none; }
 }
+
+/* A tenant's accent device (applyTheme sets data-pk-accent): the small mark at a page title.
+   "motif" is drawn by documents, not here: the theme carries no motif, so it draws nothing. */
+html[data-pk-accent="rule"] main h1::after { content: ""; display: block; width: 3rem; height: 3px; margin-top: var(--pk-space-2); background: var(--pk-accent); }
+html[data-pk-accent="bar"] main h1 { padding-left: var(--pk-space-3); border-left: 4px solid var(--pk-accent); }
+
+/* A dark tenant surface (applyTheme sets data-pk-surface). What the kit mixes from the tokens
+   follows on its own; these are the fixed colours, which are made for a light page. Tints are
+   mixed into the surface and fixed inks are lifted towards the tenant's ink. */
+html[data-pk-surface="dark"] {
+  color-scheme: dark;
+  --pk-series-2: color-mix(in srgb, #b5651d 65%, var(--pk-ink));
+  --pk-series-3: color-mix(in srgb, #7b4f9d 65%, var(--pk-ink));
+  --pk-series-4: color-mix(in srgb, #3b7dd8 65%, var(--pk-ink));
+  --pk-series-5: color-mix(in srgb, #8a8f2e 65%, var(--pk-ink));
+  --pk-series-6: color-mix(in srgb, #c0392b 65%, var(--pk-ink));
+  --pk-series-7: color-mix(in srgb, #5c6670 50%, var(--pk-ink));
+  --pk-sup: color-mix(in srgb, #2a78d6 65%, var(--pk-ink));
+  --pk-opp: color-mix(in srgb, #eb6834 75%, var(--pk-ink));
+  --pk-sup-tint: color-mix(in srgb, #2a78d6 28%, var(--pk-surface));
+  --pk-opp-tint: color-mix(in srgb, #eb6834 28%, var(--pk-surface));
+  --pk-mix-tint: color-mix(in srgb, #9a98a0 28%, var(--pk-surface));
+  --pk-warn: color-mix(in srgb, #e0a030 70%, var(--pk-ink));
+  --pk-warn-tint: color-mix(in srgb, #e0a030 16%, var(--pk-surface));
+  --pk-rule: color-mix(in srgb, var(--pk-ink) 24%, transparent);
+  --pk-rule-soft: color-mix(in srgb, var(--pk-ink) 14%, transparent);
+  --pk-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 2px 6px rgb(0 0 0 / 0.24);
+}
+html[data-pk-surface="dark"] .pk-tip { box-shadow: 0 2px 8px rgb(0 0 0 / 0.5); }
+html[data-pk-surface="dark"] .pk-drawer::backdrop { background: rgb(0 0 0 / 0.6); }
 
 /* The app bar (ORG-PLAN-823), shared by every portal. Bar-scoped colours default to the
    tenant theme; a page that opts into its own surface (applySurfaceTone) sets data-pk-tone
@@ -730,8 +765,14 @@ path.pk-line[class*="pk-series-"] { fill: none; }
   padding: 0 var(--pk-space-6);
 }
 .pk-bar__title { display: flex; align-items: center; gap: var(--pk-space-2); min-width: 0; }
-.pk-bar__mark { flex: none; display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--pk-bar-mark, var(--pk-primary)); }
+.pk-bar__mark { flex: none; display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: var(--pk-radius-mark); background: var(--pk-bar-mark, var(--pk-primary)); }
 .pk-bar__name { margin: 0; overflow: hidden; color: var(--pk-bar-ink); font-family: var(--pk-font-body); font-size: var(--pk-text-base); font-weight: 700; letter-spacing: -0.01em; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+/* The tenant beside the product: its logo, or the mark and its name. */
+.pk-bar__tenant { flex: none; display: inline-flex; align-items: center; gap: var(--pk-space-2); max-width: 14rem; min-width: 0; padding-right: var(--pk-space-3); border-right: 1px solid var(--pk-bar-line); }
+.pk-bar__tenant-name { overflow: hidden; color: var(--pk-bar-ink); font-family: var(--pk-font-heading); font-size: var(--pk-text-base); font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.pk-bar__tenant + .pk-bar__name { margin-left: var(--pk-space-1); font-weight: 500; }
+.pk-bar__logo { display: block; color: var(--pk-bar-ink); }
+.pk-bar__logo > svg, img.pk-bar__logo { display: block; width: auto; height: 1.75rem; max-width: 11rem; object-fit: contain; object-position: left center; }
 .pk-bar__views { display: flex; flex: 1; align-self: stretch; gap: var(--pk-space-1); min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .pk-bar__views > a { display: flex; align-items: center; padding: 0 var(--pk-space-3); border-bottom: 2px solid transparent; color: var(--pk-bar-muted); font-size: var(--pk-text-sm); font-weight: 500; text-decoration: none; white-space: nowrap; }
 .pk-bar__views > a:hover { color: var(--pk-bar-ink); }
@@ -742,7 +783,7 @@ path.pk-line[class*="pk-series-"] { fill: none; }
 .pk-bar__menu > summary::after { content: "▾"; color: var(--pk-bar-muted); font-size: var(--pk-text-xs); }
 .pk-bar__menu[open] > summary::after { content: "▴"; }
 .pk-bar__menu > nav { position: absolute; top: calc(100% + 4px); left: 0; z-index: 6; display: flex; flex-direction: column; min-width: 14rem; padding: var(--pk-space-1); border: 1px solid var(--pk-bar-line); border-radius: var(--pk-radius-sm); background: var(--pk-bar-bg); box-shadow: var(--pk-shadow); }
-.pk-bar__menu > nav > a { padding: var(--pk-space-2) var(--pk-space-3); border-left: 3px solid transparent; border-radius: 0 4px 4px 0; color: var(--pk-bar-ink); font-size: var(--pk-text-sm); text-decoration: none; }
+.pk-bar__menu > nav > a { padding: var(--pk-space-2) var(--pk-space-3); border-left: 3px solid transparent; border-radius: 0 var(--pk-radius-xs) var(--pk-radius-xs) 0; color: var(--pk-bar-ink); font-size: var(--pk-text-sm); text-decoration: none; }
 .pk-bar__menu > nav > a:hover { background: var(--pk-bar-hover); }
 .pk-bar__menu > nav > a[aria-current="page"] { border-left-color: var(--pk-bar-mark); font-weight: 600; }
 .pk-bar__switch { display: flex; align-items: center; min-width: 0; }
@@ -773,6 +814,8 @@ html[data-pk-tone] .pk-bar .pk-segmented > a[aria-current="page"] { background: 
   /* Row one: the title and Sign out. A zero-height break, then the navigation row. */
   .pk-bar__inner::after { content: ""; order: 3; flex-basis: 100%; height: 0; }
   .pk-bar__title { order: 1; flex: 1; }
+  .pk-bar__tenant { max-width: 9rem; padding-right: var(--pk-space-2); }
+  .pk-bar__logo > svg, img.pk-bar__logo { height: 1.5rem; max-width: 8rem; }
   .pk-bar__user { order: 2; margin-left: 0; padding-left: 0; border-left: 0; }
   .pk-bar__user .pk-who { display: none; }
   /* The title row has no room for a second button: a refused reader gets it on the page (AccountSwitch). */

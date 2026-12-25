@@ -3,7 +3,9 @@
  *
  * - `startFakeGatekeeper`: an HTTP server that answers like the real gatekeeper
  *   (same paths, the same denial bytes, exact-origin CORS, private no-store),
- *   switched between scenarios so every degraded state can be driven end to end.
+ *   switched between scenarios so every degraded state can be driven end to end. With
+ *   `tenants` and `callers` it also serves each tenant's theme and files to that tenant only.
+ * - `TEST_TENANTS`, `TEST_CALLERS` (tenants.ts): invented tenants with a whole theme each.
  * - `scanDist`: proves a built shell ships no data, no source maps, no secrets and no
  *   origin outside the allow-list, and refuses to pass on an empty build.
  * - `parseCsp` / `strictCspProblems`: read a policy and list what makes it weak.
@@ -12,6 +14,10 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { join, relative } from "node:path";
+
+import type { FakeTenant } from "./tenants.ts";
+
+export * from "./tenants.ts";
 
 export const DENIED = '{"error":"denied"}';
 export const UNAVAILABLE = '{"error":"unavailable"}';
@@ -29,11 +35,15 @@ export interface Fixtures {
   brand: unknown;
   profiles: Record<string, unknown>; // keyed "<engagement>/<period>"
   recipes: Record<string, (params: URLSearchParams, engagement: string, period: string) => unknown>;
+  /** Tenants with a theme and files of their own. A caller in `callers` reads them. */
+  tenants?: Record<string, FakeTenant>;
 }
 
 export interface FakeGatekeeper {
   url: string;
   scenario: Scenario;
+  /** Which of `callers` the plain token signs in as; null: the reader `fixtures.brand` is for. */
+  caller: string | null;
   slowMs: number;
   /** Requests answered, for asserting what the shell asked for. */
   log: Array<{ path: string; status: number; authorized: boolean }>;
@@ -45,6 +55,17 @@ export interface FakeOptions {
   origin: string;
   token?: string;
   port?: number;
+  /**
+   * Callers by name, each with the tenants its token may read. A caller's own token is
+   * `<token>.<name>`. A shell's e2e build signs in with the one plain token, so
+   * `/__caller/<name>` makes that token sign in as the caller, and `/__caller/` undoes it.
+   *
+   * What a caller gets is decided from the token alone, as in the real services: its theme
+   * when it has exactly one tenant and that tenant has one, else the neutral answer; a file
+   * only when that same theme names it. Every refusal is the one denial, whether the file
+   * is another tenant's or nobody's.
+   */
+  callers?: Record<string, string[]>;
 }
 
 export async function startFakeGatekeeper(options: FakeOptions): Promise<FakeGatekeeper> {
@@ -54,25 +75,40 @@ export async function startFakeGatekeeper(options: FakeOptions): Promise<FakeGat
   const state: FakeGatekeeper = {
     url: "",
     scenario: "ok",
+    caller: null,
     slowMs: 4000,
     log: [],
     close: async () => {},
   };
-  const send = (req: IncomingMessage, res: ServerResponse, status: number, body: string | null) => {
+  const callers = new Map(Object.entries(options.callers ?? {}));
+  /** The caller this request's token names; undefined for a token nobody holds. */
+  const callerOf = (req: IncomingMessage): { name: string | null } | undefined => {
+    const bearer = req.headers.authorization ?? "";
+    if (bearer === `Bearer ${token}`) return { name: state.caller };
+    const name = bearer.startsWith(`Bearer ${token}.`) ? bearer.slice(`Bearer ${token}.`.length) : "";
+    return callers.has(name) ? { name } : undefined;
+  };
+  /** The one theme a caller reads, or undefined. */
+  const tenantOf = (name: string | null): FakeTenant | undefined => {
+    const own = (name !== null && callers.get(name)) || [];
+    return own.length === 1 ? options.fixtures.tenants?.[own[0]!] : undefined;
+  };
+  const send = (req: IncomingMessage, res: ServerResponse, status: number, body: string | Uint8Array | null) => {
     const headers: Record<string, string> = {
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
       Vary: "Origin",
     };
     if (req.headers.origin === options.origin) headers["Access-Control-Allow-Origin"] = options.origin;
-    if (body !== null) headers["Content-Type"] = "application/json";
+    if (body !== null) headers["Content-Type"] = typeof body === "string" ? "application/json" : "application/octet-stream";
     res.writeHead(status, headers);
     res.end(body ?? undefined);
   };
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://fake");
-    const authorized = req.headers.authorization === `Bearer ${token}`;
-    const done = (status: number, body: string | null) => {
+    const caller = callerOf(req);
+    const authorized = caller !== undefined;
+    const done = (status: number, body: string | Uint8Array | null) => {
       state.log.push({ path: url.pathname, status, authorized });
       send(req, res, status, body);
     };
@@ -80,6 +116,12 @@ export async function startFakeGatekeeper(options: FakeOptions): Promise<FakeGat
       state.scenario = url.pathname.slice("/__scenario/".length) as Scenario;
       coldLeft = state.scenario === "cold" ? 2 : 0;
       wakesAt = state.scenario === "asleep" ? Date.now() + Number(url.searchParams.get("ms") ?? 5000) : 0;
+      return done(204, null);
+    }
+    if (url.pathname.startsWith("/__caller/")) {
+      const name = url.pathname.slice("/__caller/".length);
+      if (name && !callers.has(name)) return done(404, INVALID);
+      state.caller = name || null;
       return done(204, null);
     }
     if (state.scenario === "asleep" && Date.now() < wakesAt) {
@@ -127,7 +169,19 @@ export async function startFakeGatekeeper(options: FakeOptions): Promise<FakeGat
       }
       const f = options.fixtures;
       if (url.pathname === "/portal/api/nav") return done(200, JSON.stringify(f.nav));
-      if (url.pathname === "/portal/api/brand") return done(200, JSON.stringify(f.brand));
+      const who = caller?.name ?? null;
+      if (url.pathname === "/portal/api/brand") {
+        if (who === null) return done(200, JSON.stringify(f.brand));
+        const theme = tenantOf(who)?.theme;
+        const { footer = "" } = (f.brand ?? {}) as { footer?: string };
+        return done(200, JSON.stringify({ display_name: null, colors: {}, fonts: {}, footer, ...(theme && { theme }) }));
+      }
+      const file = /^\/portal\/api\/brand\/files\/([^/]+)$/.exec(url.pathname)?.[1];
+      if (file !== undefined) {
+        const tenant = tenantOf(who);
+        const bytes = tenant && namesFile(tenant.theme, file) ? tenant.files?.[file] : undefined;
+        return bytes ? done(200, bytes) : done(403, DENIED);
+      }
       const m = /^\/portal\/api\/e\/([^/]+)\/([^/]+)\/([^/]+)$/.exec(url.pathname);
       if (!m) return done(403, DENIED);
       const [, engagement = "", period = "", artifact = ""] = m.map(decodeURIComponent);
@@ -149,6 +203,13 @@ export async function startFakeGatekeeper(options: FakeOptions): Promise<FakeGat
   state.url = `http://127.0.0.1:${port}`;
   state.close = () => new Promise((resolve) => server.close(() => resolve()));
   return state;
+}
+
+/** Whether a theme names this hash anywhere (its fonts and its logos are its only handles). */
+function namesFile(theme: unknown, sha256: string): boolean {
+  if (typeof theme !== "object" || theme === null) return false;
+  if ((theme as { sha256?: unknown }).sha256 === sha256) return true;
+  return Object.values(theme).some((part) => namesFile(part, sha256));
 }
 
 export interface ScanOptions {
