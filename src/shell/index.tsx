@@ -39,8 +39,13 @@ export interface AppBarProps {
   switcher?: BarLinks & { showLabel?: boolean };
   /** Page tools beside the reader: status lines, downloads. */
   tools?: ComponentChildren;
-  /** The signed-in reader. Without it the bar shows no Sign out. */
-  user?: { who: string; onSignOut: () => void };
+  /**
+   * The signed-in reader. Without it the bar shows no Sign out. `account` is the address
+   * the reader signed in with: two accounts of one person share a name, so the bar names
+   * it. `onSwitchAccount` adds Switch account (desktop widths), which opens the sign-in
+   * account picker; a phone's refused reader gets the same action from `AccountSwitch`.
+   */
+  user?: { who: string; account?: string; onSignOut: () => void; onSwitchAccount?: () => void };
 }
 
 function follow(link: BarLink, close?: (e: MouseEvent) => void) {
@@ -105,7 +110,16 @@ export function AppBar(props: AppBarProps) {
         {tools && <div class="pk-bar__tools">{tools}</div>}
         {user && (
           <div class="pk-bar__user">
-            <span class="pk-who">{user.who}</span>
+            <span class="pk-who" title={user.account}>
+              <span class="pk-visually-hidden">Signed in as </span>
+              {user.who}
+              {user.account && user.account !== user.who && <span class="pk-visually-hidden"> ({user.account})</span>}
+            </span>
+            {user.onSwitchAccount && (
+              <button type="button" class="pk-bar__switch-account" onClick={() => user.onSwitchAccount!()}>
+                Switch account
+              </button>
+            )}
             <button type="button" onClick={() => user.onSignOut()}>
               Sign out
             </button>
@@ -139,6 +153,31 @@ export function SignInCard({ product, title, lede, children }: SignInCardProps) 
       {lede ? <p class="pk-signin__lede">{lede}</p> : null}
       {children}
     </section>
+  );
+}
+
+export interface AccountSwitchProps {
+  /** The address this tab is signed in with. */
+  account: string;
+  /** Opens the sign-in account picker (`Session.switchAccount`). */
+  onSwitch: () => void;
+}
+
+/**
+ * What a refused reader needs beside the refusal: which account this tab is signed in
+ * with, and the way to another one. A browser signs in with the Microsoft account it
+ * already holds, which is not always the invited one.
+ */
+export function AccountSwitch({ account, onSwitch }: AccountSwitchProps) {
+  return (
+    <div class="pk-account">
+      <p>
+        You are signed in as <strong>{account}</strong>.
+      </p>
+      <button type="button" class="pk-button pk-button--primary" onClick={() => onSwitch()}>
+        Use another account
+      </button>
+    </div>
   );
 }
 

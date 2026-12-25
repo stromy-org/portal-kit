@@ -199,6 +199,11 @@ test("the shared app bar: zero CSP violations and no axe violations on a desktop
     // The shipped kit.css is what lays the bar out: sticky with tabs on a desktop, static with the menu on a phone.
     const position = await page.locator("header.pk-bar").evaluate((el) => getComputedStyle(el).position);
     expect(position).toBe(width > 960 ? "sticky" : "static");
+    // Switch account sits beside Sign out on a desktop; the phone's title row keeps Sign out only.
+    const swap = page.getByRole("button", { name: "Switch account" });
+    if (width > 960) await expect(swap).toBeVisible();
+    else await expect(swap).toBeHidden();
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   }
   // On the phone the tabs give way to the menu, which names the current view and navigates.
   const tabs = page.locator("nav.pk-bar__views");

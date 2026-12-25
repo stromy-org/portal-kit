@@ -154,6 +154,35 @@ describe("auth", () => {
     expect(signedIn.calls.some((c) => c.startsWith("silent"))).toBe(false);
   });
 
+  // A browser signs in with the Microsoft account it holds, which may not be the invited one.
+  it("opens the account picker to switch account, and signs in with the account picked there", async () => {
+    const storage = memoryStorage();
+    const first = { homeAccountId: "personal" };
+    const signedIn = fakeClient({ accounts: [first] });
+    const { session } = await startSession({ ...OPTIONS, storage, createClient: () => signedIn.client as never });
+    void session?.switchAccount();
+    await Promise.resolve();
+    expect(signedIn.calls).toContain("loginRedirect:api://gate/portal.read:prompt=select_account");
+    expect(signedIn.calls).not.toContain("logoutRedirect");
+    // Back from the picker: the picked account wins over the one still in the cache.
+    const picked = { homeAccountId: "work" };
+    const back = fakeClient({ redirect: { account: picked }, accounts: [first, picked] });
+    const after = await startSession({ ...OPTIONS, storage, createClient: () => back.client as never });
+    expect(after.session?.account).toBe(picked);
+    expect(back.client.getActiveAccount()).toBe(picked);
+  });
+
+  it("offers the account picker on the Sign in page, beside the plain sign-in", async () => {
+    const { client, calls } = fakeClient({});
+    const out = await startSession({ ...OPTIONS, autoSignIn: false, createClient: () => client as never });
+    expect(out.session).toBeNull();
+    await out.chooseAccount();
+    expect(calls).toContain("loginRedirect:api://gate/portal.read:prompt=select_account");
+    // Negative control: the plain sign-in asks for no picker, so the default adds no step.
+    await out.signIn();
+    expect(calls).toContain("loginRedirect:api://gate/portal.read");
+  });
+
   it("still surfaces a redirect error that no automatic attempt caused", async () => {
     const broken = fakeClient({ redirectError: new Error("state_mismatch") });
     await expect(

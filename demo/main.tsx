@@ -274,7 +274,7 @@ function App() {
               }
             : undefined
         }
-        user={{ who: "Test reader", onSignOut: () => {} }}
+        user={{ who: "Test reader", account: "reader@example.test", onSignOut: () => {}, onSwitchAccount: () => {} }}
       />
       <main id="main">
         <WakeNotice client={client} />

@@ -3,6 +3,24 @@
 All notable changes to `@stromy/portal-kit`. Each release is a tag cut by `release.yml`
 from the `version` in `package.json`.
 
+## v0.13.0 — 2026-12-25
+
+A reader with two Microsoft accounts can move to the other one. A fresh tab signs in
+silently with the account the browser already holds, which is not always the invited one;
+the portal then refused that account and offered only Sign out. The default is unchanged:
+a reader with one account still signs in without a click.
+
+- `Session.switchAccount()` opens Microsoft's account picker (`prompt=select_account`) and
+  comes back through the redirect page signed in with the account picked there. Nothing
+  is signed out.
+- `startSession` also returns `chooseAccount`: the same picker for the Sign in page,
+  beside the plain `signIn`.
+- `AppBar`'s `user` takes `account` (the address signed in with, as the name's tooltip and
+  in its accessible text: two accounts of one person share a name) and `onSwitchAccount`
+  (a Switch account button beside Sign out, on desktop widths).
+- `AccountSwitch`: the line a refused reader sees, "You are signed in as …" with a
+  Use another account button, and the `.pk-account` classes.
+
 ## v0.12.0 — 2026-12-10
 
 One app bar and sign-in card for every portal (ORG-PLAN-823). Three shells had each made
