@@ -27,8 +27,8 @@ const SVG = "http://www.w3.org/2000/svg";
 const MAX_SVG_BYTES = 2 * 1024 * 1024;
 const MAX_NODES = 5000;
 const MAX_DEPTH = 64;
-/** A small file can unpack to a huge picture: no side longer than this. */
-const MAX_PNG_SIDE = 4096;
+/** A small file can unpack to a huge picture: this many pixels at most (64 MB in memory). */
+const MAX_PNG_PIXELS = 16_000_000;
 
 /** The elements a logo may be drawn with. */
 export const SVG_ELEMENTS: ReadonlySet<string> = new Set(
@@ -239,7 +239,7 @@ export function readPng(bytes: ArrayBuffer): TenantLogo | undefined {
   if (data.length < 24 || PNG.some((b, i) => data[i] !== b)) return undefined;
   const view = new DataView(bytes);
   const [width, height] = [view.getUint32(16), view.getUint32(20)];
-  if (!width || !height || width > MAX_PNG_SIDE || height > MAX_PNG_SIDE) return undefined;
+  if (!width || !height || width * height > MAX_PNG_PIXELS) return undefined;
   let binary = "";
   for (let i = 0; i < data.length; i += 0x8000) binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
   return { kind: "png", src: `data:image/png;base64,${btoa(binary)}`, ratio: width / height };
