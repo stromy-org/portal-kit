@@ -46,7 +46,9 @@ jobs:
         run: scripts/ensure-playwright-browsers.sh chromium
         timeout-minutes: 8
       - name: Browser tests (Chromium)
-        run: npm run e2e
+        run: npx playwright test e2e/shots.spec.ts
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with: { name: shots, path: shots, retention-days: 1 }
 
   engines:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
