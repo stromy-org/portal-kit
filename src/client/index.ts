@@ -170,6 +170,9 @@ function abortError(signal: AbortSignal): unknown {
 const RETRYABLE = new Set([429, 502, 503, 504]);
 /** Statuses a gateway gives for a replica that is not up yet: not the service answering. */
 const GATEWAY = new Set([502, 504]);
+const SHA256 = /^[0-9a-f]{64}$/;
+/** The largest font or logo file the client takes. */
+export const MAX_ASSET_BYTES = 5 * 1024 * 1024;
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
 
 export function segment(value: string): string {
@@ -253,6 +256,20 @@ export class GatekeeperClient {
     return this.get("/portal/api/brand", {}, signal).then(parseBrand);
   }
 
+  /**
+   * The bytes of one font or logo file the caller's own theme names, by content hash. The
+   * gatekeeper answers only for the caller's tenant; any other hash is `denied`. The bytes
+   * are not trusted here: `loadTheme` checks them against the hash before any use.
+   */
+  async asset(handle: { sha256: string }, signal?: AbortSignal): Promise<ArrayBuffer> {
+    if (!SHA256.test(handle.sha256)) throw new GatekeeperError("invalid");
+    return this.get(`/portal/api/brand/files/${handle.sha256}`, {}, signal, async (response) => {
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength === 0 || bytes.byteLength > MAX_ASSET_BYTES) throw new Error("asset size");
+      return bytes;
+    }) as Promise<ArrayBuffer>;
+  }
+
   async profile(engagement: string, period: string, signal?: AbortSignal): Promise<Profile> {
     const path = `/portal/api/e/${segment(engagement)}/${segment(period)}/profile`;
     return this.get(path, {}, signal).then(parseProfile);
@@ -279,6 +296,7 @@ export class GatekeeperClient {
     path: string,
     params: Record<string, string | number | undefined>,
     callSignal?: AbortSignal,
+    read: (response: Response) => Promise<unknown> = (response) => response.json(),
   ): Promise<unknown> {
     const url = new URL(path, this.options.baseUrl);
     for (const [k, v] of Object.entries(params)) {
@@ -329,7 +347,7 @@ export class GatekeeperClient {
         }
         if (response.ok) {
           try {
-            return await response.json();
+            return await read(response);
           } catch {
             throw new GatekeeperError("contract", response.status);
           }

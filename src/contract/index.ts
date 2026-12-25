@@ -31,6 +31,12 @@ export interface Brand {
   colors: Record<string, string>;
   fonts: Record<string, string>;
   footer: string;
+  /**
+   * The caller's own compiled theme file, as authored (portal_theme.json), when the caller
+   * has exactly one tenant and that tenant has one. The fields above stay what they were, so
+   * a shell on an older kit keeps its look. Read it through `safeTheme`, never directly.
+   */
+  theme?: Record<string, unknown>;
 }
 
 export interface Column {
@@ -115,12 +121,14 @@ export function parseBrand(v: unknown): Brand {
   need(isObject(v), "brand");
   need(v.display_name === null || isString(v.display_name), "brand.display_name");
   need(isString(v.footer), "brand.footer");
-  return {
+  const brand: Brand = {
     display_name: v.display_name as string | null,
     colors: stringMap(v.colors, "brand.colors"),
     fonts: stringMap(v.fonts, "brand.fonts"),
     footer: v.footer,
   };
+  if (isObject(v.theme)) brand.theme = v.theme;
+  return brand;
 }
 
 export function parseRecipe(v: unknown, expectedKey?: string): RecipeResult {

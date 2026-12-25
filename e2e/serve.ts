@@ -7,7 +7,7 @@ import { readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 
-import { FIXTURES } from "./fixtures.ts";
+import { CALLERS, FIXTURES } from "./fixtures.ts";
 import { startFakeGatekeeper } from "../src/testkit/index.ts";
 
 export const SHELL = "http://127.0.0.1:4400";
@@ -26,7 +26,7 @@ const TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",
 };
 
-await startFakeGatekeeper({ origin: SHELL, fixtures: FIXTURES, port: 4401 });
+await startFakeGatekeeper({ origin: SHELL, fixtures: FIXTURES, callers: CALLERS, port: 4401 });
 
 createServer((req, res) => {
   const url = new URL(req.url ?? "/", SHELL);

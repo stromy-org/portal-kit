@@ -1,6 +1,6 @@
 {
   "name": "@stromy/portal-kit",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "The evolving parts of a Stromy portal shell: data contract, gatekeeper client, sign-in glue, router, panel states, accessible primitives, SVG charts, runtime theme and test kit.",
   "license": "UNLICENSED",
   "private": true,
@@ -14,7 +14,8 @@
     "./styles.css": "./src/styles/kit.css"
   },
   "files": [
-    "src"
+    "src",
+    "docs"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
