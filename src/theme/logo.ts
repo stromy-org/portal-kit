@@ -27,8 +27,8 @@ const SVG = "http://www.w3.org/2000/svg";
 const MAX_SVG_BYTES = 2 * 1024 * 1024;
 const MAX_NODES = 5000;
 const MAX_DEPTH = 64;
-/** A small file can unpack to a huge picture: this many pixels at most (64 MB in memory). */
-const MAX_PNG_PIXELS = 16_000_000;
+/** A small file can unpack to a huge picture: this many pixels at most (96 MB in memory). */
+const MAX_PNG_PIXELS = 24_000_000;
 
 /** The elements a logo may be drawn with. */
 export const SVG_ELEMENTS: ReadonlySet<string> = new Set(

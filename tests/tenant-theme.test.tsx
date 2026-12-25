@@ -356,10 +356,10 @@ describe("a logo's SVG", () => {
       const px = new Uint8Array(24);
       px.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
       new DataView(px.buffer).setUint32(16, width);
-      new DataView(px.buffer).setUint32(20, 4000);
+      new DataView(px.buffer).setUint32(20, 6000);
       return px.buffer;
     };
-    expect(readPng(head(4000))).toMatchObject({ kind: "png", ratio: 1 });
+    expect(readPng(head(4000))).toMatchObject({ kind: "png", ratio: 2 / 3 });
     expect(readPng(head(4001))).toBeUndefined();
     expect(readPng(encode("<html>not a png, long enough to look at</html>"))).toBeUndefined();
   });
