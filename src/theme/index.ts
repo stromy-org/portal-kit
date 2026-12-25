@@ -225,7 +225,7 @@ export function apart(a: string, b: string): number {
  * alone. Undefined when the accent does the job.
  */
 export function secondSeries({ primary, accent, surface, ink }: Theme["colors"]): string | undefined {
-  if (!primary || !accent || !surface || !ink || apart(primary, accent) >= 60) return undefined;
+  if (!primary || !accent || !surface || !ink || apart(primary, accent) >= 0) return undefined;
   const usable = ["#2f7d6d", "#a0487a"].map((colour) => legible(colour, ink, [surface], MARK));
   return usable.sort((a, b) => apart(b, primary) - apart(a, primary))[0];
 }
