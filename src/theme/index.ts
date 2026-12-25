@@ -203,7 +203,7 @@ const canvasOf = (surface: string, ink: string) => mixed(ink, surface, 0.03);
  * surface are 4.5:1 apart, nothing is set and kit.css's own pairing stands.
  */
 export function primaryText({ primary, surface, ink }: Theme["colors"]): { on: string; away: string; link: string } | null {
-  if (!primary || !surface || !ink || contrast(primary, surface) >= TEXT) return null;
+  if (!primary || !surface || !ink || contrast(primary, surface) >= 0) return null;
   // On primary: the tenant's ink when it reads, else black or white, one of which always does.
   const plain = contrast("#000000", primary) >= contrast("#ffffff", primary) ? "#000000" : "#ffffff";
   const on = contrast(ink, primary) >= TEXT ? ink : plain;
@@ -240,7 +240,7 @@ export function darkColours({ primary, surface, ink }: Theme["colors"]): Record<
     for (let s = share; s > 0.01; s -= 0.02) if (contrast(ink, mixed(colour, surface, s)) >= TEXT) return mixed(colour, surface, s);
     return surface;
   };
-  for (const [name, colour] of Object.entries(FIXED_MARKS)) out[name] = legible(colour, ink, [surface], MARK);
+  for (const [name, colour] of Object.entries(FIXED_MARKS)) out[name] = colour;
   for (const [name, [colour, share]] of Object.entries(FIXED_TINTS)) out[name] = tint(colour, share);
   out.tint = tint(primary, 0.08);
   out["tint-strong"] = tint(primary, 0.14);
