@@ -1,7 +1,7 @@
 /**
  * A tenant's theme in a real browser, under the shells' strict policy (ORG-PLAN-900 AC20).
  * The fake gatekeeper answers for one invented caller at a time; the page is the same build
- * for all of them. T1, in the `check` job: about 15 s in Chromium.
+ * for all of them. T1, in the `check` job: about 4 s in Chromium.
  */
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
