@@ -21,6 +21,10 @@ a reader with one account still signs in without a click.
 - `AccountSwitch`: the line a refused reader sees, "You are signed in as …" with a
   Use another account button, and the `.pk-account` classes.
 
+**A shell moves `preact` with this pin.** The peer is `preact` 11.3.0 (11.1.1 in v0.12.0),
+bumped on `main` with `@azure/msal-browser` 5.31.0 and the d3 patch releases since the
+last tag. `npm install` refuses a shell that stays on 11.1.1.
+
 ## v0.12.0 — 2026-12-10
 
 One app bar and sign-in card for every portal (ORG-PLAN-823). Three shells had each made
