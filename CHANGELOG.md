@@ -30,6 +30,8 @@ the five colours. A portal that passes no such theme renders as before.
 - A dark surface gets the kit's fixed colours (chart series, stance and warning inks and tints)
   judged against that very surface, and its own hairlines and shadows. This also reaches a
   five-colour brand with a dark surface.
+- A theme may use one colour as primary and accent. The second series of a chart then takes one of
+  the kit's own colours, so two lines never look the same.
 - Muted text that is only just readable on the surface is moved towards the ink until it reads on
   the canvas too. A muted colour that already does is untouched.
 - Fix: a primary between 3:1 and 4.5:1 on its surface (the theme's floor is 3:1) no longer gives
@@ -39,8 +41,8 @@ the five colours. A portal that passes no such theme renders as before.
   `var(--pk-surface)` on `var(--pk-primary)`, or text in `var(--pk-primary)`, should move to these.
 - Test kit: `startFakeGatekeeper` takes `callers`, and `fixtures.tenants` gives each tenant a
   theme and files that only its own caller can read. `/__caller/<name>` signs the plain token
-  in as that caller. `TEST_TENANTS` and `TEST_CALLERS` are two invented tenants, one with no
-  theme, and a caller that spans two.
+  in as that caller. `TEST_TENANTS` and `TEST_CALLERS` are invented tenants (light, dark, dark with
+  one colour, and one with no theme) and a caller that spans two.
 - `docs/design.md`, the design guidance for portals and hosted pages, ships with the package.
 
 ## v0.13.0 — 2026-12-25

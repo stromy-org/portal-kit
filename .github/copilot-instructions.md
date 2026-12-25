@@ -60,7 +60,7 @@ PK_BROWSERS=all npm run e2e   # Chromium, Firefox and WebKit
 | `src/ui` | DataTable, Pagination, Drawer (native dialog), the announcer |
 | `src/charts` | Hand-rolled SVG charts and visuals, each with a text summary and data table; `interact.tsx` is the shared interaction layer (mark cards, legend toggles, d3-zoom, d3-brush) every chart uses |
 | `src/theme` | Token validation, the contrast guard, `setProperty` application; a tenant's font and logo files (`tenant.ts`), the SVG reader and the legibility check (`logo.ts`), the hook a shell calls (`view.tsx`) |
-| `src/testkit` | Fake gatekeeper, two invented tenants with a theme each, `scanDist`, `strictCspProblems` (Node only) |
+| `src/testkit` | Fake gatekeeper, invented tenants with a theme each, `scanDist`, `strictCspProblems` (Node only) |
 | `src/styles/kit.css` | Base tokens and component classes |
 | `docs/design.md` | What a tenant's theme controls and what stays the kit's; read it before drawing anything. Ships with the package. `docs/frontend-design.md` beside it is a generated copy of vendor guidance: never edit it |
 

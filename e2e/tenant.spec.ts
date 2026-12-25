@@ -155,6 +155,43 @@ test("a dark tenant: its PNG logo, its round corners, and every derived colour s
   expect(problems).toEqual([]);
 });
 
+test("a dark tenant with one colour for primary and accent: nothing is told apart by those two alone", async ({ page }) => {
+  await open(page, "cinder", "interaction");
+  await expect(page.locator(".pk-bar__tenant")).toHaveText("Cinder");
+  const style = (selector: string, property: string) =>
+    page.locator(selector).first().evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), property);
+  const channels = (rgb: string) => (rgb.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+  const between = (a: string, b: string) => Math.hypot(...channels(a).map((v, i) => v - channels(b)[i]!));
+  expect(await token(page, "--pk-primary")).toBe(await token(page, "--pk-accent"));
+
+  // Two lines of one chart, and their legend swatches.
+  const first = await style("path.pk-line.pk-series-0", "stroke");
+  expect(first).toBe("rgb(255, 178, 122)");
+  expect(between(first, await style("path.pk-line.pk-series-1", "stroke"))).toBeGreaterThan(60);
+  expect(between(await style("rect.pk-series-0", "fill"), await style("rect.pk-series-1", "fill"))).toBeGreaterThan(60);
+
+  // The current view: an underline and more weight, not a colour.
+  const [current, other] = ["[aria-current=page]", ":not([aria-current])"].map((which) => `.pk-bar__views a${which}`) as [string, string];
+  expect(Number(await style(current, "font-weight"))).toBeGreaterThan(Number(await style(other, "font-weight")));
+  expect(await style(other, "border-bottom-color")).toBe("rgba(0, 0, 0, 0)");
+
+  // The focus ring is the button's own colour, so it stands off it by a gap of the surface.
+  await page.evaluate(() => {
+    const button = document.createElement("button");
+    button.className = "pk-button pk-button--primary";
+    button.textContent = "Demo action";
+    document.querySelector("main")!.prepend(button);
+  });
+  await page.locator("main button").first().focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe("Demo action");
+  expect(await style("main button", "outline-color")).toBe(await style("main button", "background-color"));
+  expect(await style("main button", "outline-width")).toBe("3px");
+  expect(await style("main button", "outline-offset")).toBe("2px");
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
+});
+
 test("both tenants pass axe on a desktop and a phone, and the phone keeps the logo in one row", async ({ page }) => {
   for (const [caller, name] of [["acme", "Acme"], ["borealis", "Borealis"]] as const) {
     for (const [width, height] of [[1280, 800], [390, 844]] as const) {

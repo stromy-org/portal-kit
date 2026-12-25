@@ -163,7 +163,7 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
   // Muted words also sit on the canvas, a shade nearer to them than the surface they were judged on.
   if (ink && muted && surface) root.style.setProperty("--pk-muted", legible(muted, ink, [canvasOf(surface, ink)], TEXT));
   const text = primaryText(theme.colors);
-  const derived: Record<string, string | undefined> = { "on-primary": text?.on, "on-primary-away": text?.away, link: text?.link };
+  const derived: Record<string, string | undefined> = { "on-primary": text?.on, "on-primary-away": text?.away, link: text?.link, "series-1": secondSeries(theme.colors) };
   const dark = darkColours(theme.colors);
   for (const name of DARK_NAMES) derived[name] = dark[name];
   for (const [name, value] of Object.entries(derived)) {
@@ -211,6 +211,23 @@ export function primaryText({ primary, surface, ink }: Theme["colors"]): { on: s
   const away = luminance(on) > luminance(primary) ? "#000000" : "#ffffff";
   // In primary: the brand's colour with only as much ink as words need, on the page and its canvas.
   return { on, away, link: legible(primary, ink, [surface, canvasOf(surface, ink)], TEXT) };
+}
+
+/** How far apart two colours are, in RGB: 0 for the same one, 441 for black and white. */
+export function apart(a: string, b: string): number {
+  const at = (hex: string, i: number) => Number.parseInt(hex.slice(i, i + 2), 16);
+  return Math.hypot(...[1, 3, 5].map((i) => at(a, i) - at(b, i)));
+}
+
+/**
+ * The second colour of a chart for a theme whose accent is its primary, or close to it. The
+ * series colours are the one place the kit tells two things apart by primary and accent
+ * alone. Undefined when the accent does the job.
+ */
+export function secondSeries({ primary, accent, surface, ink }: Theme["colors"]): string | undefined {
+  if (!primary || !accent || !surface || !ink || apart(primary, accent) >= 60) return undefined;
+  const usable = ["#2f7d6d", "#a0487a"].map((colour) => legible(colour, ink, [surface], MARK));
+  return usable.sort((a, b) => apart(b, primary) - apart(a, primary))[0];
 }
 
 /** The kit's fixed colours: marks, and the tints that sit behind ink. kit.css has the light values. */

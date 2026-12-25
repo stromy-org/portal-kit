@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { cleanup, render } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AppBar, applyTheme, type Brand, contrast, darkColours, GatekeeperClient, loadTheme, mixed, parseBrand, primaryText, safeTheme, type Theme, type ThemeLoader } from "../src/index.ts";
+import { apart, AppBar, applyTheme, type Brand, contrast, darkColours, GatekeeperClient, loadTheme, mixed, parseBrand, primaryText, safeTheme, secondSeries, type Theme, type ThemeLoader } from "../src/index.ts";
 import { drawSvg, logoReads, readPng, readSvg, type TenantLogo } from "../src/theme/logo.ts";
 
 const NEUTRAL: Theme = {
@@ -182,6 +182,23 @@ describe("a dark surface", () => {
     expect(contrast(shown, mixed("#16161a", "#ffffff", 0.03))).toBeGreaterThanOrEqual(4.5);
     applyTheme(NEUTRAL);
     expect(document.documentElement.style.getPropertyValue("--pk-muted")).toBe(NEUTRAL.colors.muted);
+  });
+});
+
+describe("a theme whose accent is its primary", () => {
+  it.each([
+    ["#ffb27a", "#1d1030", "#f6f0fa"],
+    ["#c8c8c8", "#101010", "#ffffff"],
+    ["#5fc0a8", "#10161d", "#eef2f6"],
+    ["#c070a0", "#10161d", "#eef2f6"],
+    ["#146665", "#ffffff", "#16161a"],
+  ])("%s on %s: the second series is another colour, and reads", (primary, surface, ink) => {
+    const second = secondSeries({ primary, accent: primary, surface, ink })!;
+    expect(apart(second, primary)).toBeGreaterThanOrEqual(60);
+    expect(contrast(second, surface)).toBeGreaterThanOrEqual(3);
+  });
+  it("a theme with two colours keeps its accent, the neutral one included", () => {
+    for (const colors of [NEUTRAL.colors, FILE.colors]) expect(secondSeries(colors)).toBeUndefined();
   });
 });
 

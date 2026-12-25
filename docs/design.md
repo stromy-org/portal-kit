@@ -58,8 +58,11 @@ and reaches the page after sign-in, so nothing here is chosen per portal.
    rest quiet. Boxes around everything, three equal cards and a decorative icon per heading are
    the generic look `frontend-design.md` warns about.
 4. Say it in the reader's words, with the unit and the period.
-5. Check it against both test tenants of the test kit, `acme` (light, square corners) and
-   `borealis` (dark, round corners), on a desktop and a phone, with axe.
+5. Never tell two things apart by primary and accent alone: some tenants use one colour for both.
+   Use shape, weight, position or words as well.
+6. Check it against the test kit's tenants, `acme` (light, square corners), `borealis` (dark,
+   round corners) and `cinder` (dark, one colour for primary and accent), on a desktop and a
+   phone, with axe.
 
 ## A page a service renders itself
 

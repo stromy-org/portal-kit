@@ -1,8 +1,9 @@
 /**
- * Two invented tenants with a whole theme each, for any shell's tests (Node only).
+ * Invented tenants with a whole theme each, for any shell's tests (Node only).
  *
  * `acme` is light, square and has a drawn logo; `borealis` is dark, round and has a PNG
- * logo; `plain` has no theme. Nothing here belongs to anyone: the names, colours and
+ * logo; `cinder` is dark, uses one colour as both primary and accent, and has no logo;
+ * `plain` has no theme. Nothing here belongs to anyone: the names, colours and
  * drawings are made up, and the fonts are blocks drawn for this file.
  */
 
@@ -102,6 +103,15 @@ export const TEST_TENANTS: Record<string, FakeTenant> = {
     },
     files: filesOf(NARROW_TTF, BOREALIS_LIGHT, BOREALIS_DARK),
   },
+  cinder: {
+    theme: {
+      display_name: "Cinder",
+      colors: { primary: "#ffb27a", accent: "#ffb27a", ink: "#f6f0fa", surface: "#1d1030", muted: "#c3b5d0" },
+      fonts: { heading: { family: "Cinder", fallback: "Georgia, serif" }, body: { family: "Cinder", fallback: "Georgia, serif" } },
+      radius: 4,
+      accentDevice: "rule",
+    },
+  },
   plain: {},
 };
 
@@ -109,6 +119,7 @@ export const TEST_TENANTS: Record<string, FakeTenant> = {
 export const TEST_CALLERS: Record<string, string[]> = {
   acme: ["acme"],
   borealis: ["borealis"],
+  cinder: ["cinder"],
   plain: ["plain"],
   spanning: ["acme", "borealis"],
 };
