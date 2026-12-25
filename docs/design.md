@@ -24,8 +24,11 @@ and reaches the page after sign-in, so nothing here is chosen per portal.
 
 - **Colour floors.** Ink and muted need 4.5:1 on the surface, primary and accent 3:1. A colour
   that fails falls back alone.
-- **Dark surfaces are allowed.** Below a relative luminance of 0.18 the kit re-derives its fixed
-  colours (chart series, stance and warning tints, shadows) for a dark page.
+- **Words on primary.** 3:1 is enough for a mark, not for words. Write text on primary in
+  `--pk-on-primary` and text in the brand's colour in `--pk-link`: both hold 4.5:1.
+- **Dark surfaces are allowed.** Below a relative luminance of 0.18 the kit judges its fixed
+  colours (chart series, stance and warning inks and tints) against that surface and moves them
+  towards the ink until they read.
 - **A logo must read on its bar.** Painted pixels with 3:1 or more against the bar must reach
   across at least 60% of the logo's width and 50% of its height. If not, the bar shows the name.
 - **A logo is drawn whole or not at all.** An SVG with text, an image, a filter or an outside
@@ -49,8 +52,8 @@ and reaches the page after sign-in, so nothing here is chosen per portal.
    want it, build it here.
 2. Take every colour, corner and font from a `--pk-*` variable. A hex value, a `px` radius or a
    family name in a portal's own stylesheet is wrong for the next tenant. Pair a ground with an
-   ink made for it: `--pk-ink` on `--pk-surface`, `--pk-canvas` or a tint, `--pk-warn` on
-   `--pk-warn-tint`.
+   ink made for it: `--pk-ink` on `--pk-surface`, `--pk-canvas` or a tint, `--pk-on-primary` on
+   `--pk-primary`, `--pk-warn` on `--pk-warn-tint`.
 3. Give the page one thing to look at first: the figure or finding the reader came for. Keep the
    rest quiet. Boxes around everything, three equal cards and a decorative icon per heading are
    the generic look `frontend-design.md` warns about.

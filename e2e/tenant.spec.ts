@@ -94,6 +94,7 @@ test("tenant A sees A: colours, font, logo, square corners and device, under the
   await expect.poll(() => ems(page, "main h1")).toBeCloseTo(1, 1);
   expect(await ems(page, ".pk-panel__title")).toBeLessThan(0.7);
   for (const part of [".pk-panel", ".pk-bar button"]) await expect(page.locator(part).first()).toHaveCSS("border-top-left-radius", "0px");
+  await expect(page.locator(".pk-chart rect[rx]").first()).toHaveCSS("rx", "0px");
   expect(await page.locator("main h1").evaluate((el) => getComputedStyle(el, "::after").height)).toBe("3px");
   expect(problems).toEqual([]);
 });
@@ -179,8 +180,28 @@ test("a spanning caller sees neutral, and so does a tenant with no theme", async
     await expect(page.locator(".pk-panel").first()).toHaveCSS("border-top-left-radius", "10px");
     await expect(page.locator(".pk-bar button").first()).toHaveCSS("border-top-left-radius", "6px");
     await expect(page.locator(".pk-bar__mark")).toHaveCSS("border-top-left-radius", "3px");
+    await expect(page.locator(".pk-chart rect[rx]").first()).toHaveCSS("rx", "2px");
     expect(await page.content()).not.toMatch(/Acme|Borealis/);
   }
+});
+
+test("a primary that only clears 3:1 still gives readable buttons and links", async ({ page }) => {
+  await open(page, "faint", "evidence");
+  await expect(page.locator(".pk-panel[data-state=ready]")).toBeVisible();
+  const primary = await page.evaluate(() => {
+    const button = document.querySelector("main")!.appendChild(document.createElement("button"));
+    button.className = "pk-button pk-button--primary";
+    button.textContent = "Demo action";
+    const link = document.querySelector("main")!.appendChild(document.createElement("a"));
+    link.href = "#demo";
+    link.textContent = "Demo link";
+    return getComputedStyle(button).backgroundColor;
+  });
+  expect(primary).toBe("rgb(232, 112, 42)");
+  const axe = async () => (await new AxeBuilder({ page }).include("main").analyze()).violations.map((v) => `${v.id}: ${v.nodes.length}`);
+  expect(await axe()).toEqual([]);
+  await page.getByRole("button", { name: "Demo action" }).hover();
+  expect(await axe()).toEqual([]);
 });
 
 for (const [caller, name, why] of [

@@ -27,8 +27,16 @@ the five colours. A portal that passes no such theme renders as before.
   text, an image, a filter or an outside reference is refused, and the name shows instead.
 - Every corner in `kit.css` is a share of `--pk-radius`, at the same sizes as before (10, 6, 4,
   3 px and the pill). `--pk-radius-xs`, `--pk-radius-mark` and `--pk-radius-pill` are new.
-- A dark surface re-derives the kit's fixed tints, series colours and shadows, which were made
-  for a light page. This also reaches a five-colour brand with a dark surface.
+- A dark surface gets the kit's fixed colours (chart series, stance and warning inks and tints)
+  judged against that very surface, and its own hairlines and shadows. This also reaches a
+  five-colour brand with a dark surface.
+- Muted text that is only just readable on the surface is moved towards the ink until it reads on
+  the canvas too. A muted colour that already does is untouched.
+- Fix: a primary between 3:1 and 4.5:1 on its surface (the theme's floor is 3:1) no longer gives
+  a button text it cannot be read by. `applyTheme` then sets `--pk-on-primary` (the tenant's ink, or
+  black or white), the direction a hovered button moves, and `--pk-link` for links. At 4.5:1 and
+  above nothing is set and the look is unchanged. A portal's own rule that writes
+  `var(--pk-surface)` on `var(--pk-primary)`, or text in `var(--pk-primary)`, should move to these.
 - Test kit: `startFakeGatekeeper` takes `callers`, and `fixtures.tenants` gives each tenant a
   theme and files that only its own caller can read. `/__caller/<name>` signs the plain token
   in as that caller. `TEST_TENANTS` and `TEST_CALLERS` are two invented tenants, one with no

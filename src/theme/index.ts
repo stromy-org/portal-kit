@@ -159,11 +159,93 @@ export function applyTheme(theme: Theme, root: HTMLElement = document.documentEl
     const value = theme.fonts[key];
     if (value !== undefined) root.style.setProperty(`--pk-${key.replace("_", "-")}`, value);
   }
+  const { ink, muted, surface } = theme.colors;
+  // Muted words also sit on the canvas, a shade nearer to them than the surface they were judged on.
+  if (ink && muted && surface) root.style.setProperty("--pk-muted", legible(muted, ink, [canvasOf(surface, ink)], TEXT));
+  const text = primaryText(theme.colors);
+  const derived: Record<string, string | undefined> = { "on-primary": text?.on, "on-primary-away": text?.away, link: text?.link };
+  const dark = darkColours(theme.colors);
+  for (const name of DARK_NAMES) derived[name] = dark[name];
+  for (const [name, value] of Object.entries(derived)) {
+    if (value === undefined) root.style.removeProperty(`--pk-${name}`);
+    else root.style.setProperty(`--pk-${name}`, value);
+  }
   if (theme.radius === undefined) root.style.removeProperty("--pk-radius");
   else root.style.setProperty("--pk-radius", `${theme.radius}px`);
   mark(root, "data-pk-accent", theme.accentDevice === "none" ? undefined : theme.accentDevice);
-  const { surface } = theme.colors;
   mark(root, "data-pk-surface", surface && luminance(surface) < DARK_BELOW ? "dark" : undefined);
+}
+
+/** `share` of `a` over `b`, as `color-mix(in srgb, …)` mixes them. */
+export function mixed(a: string, b: string, share: number): string {
+  const at = (hex: string, i: number) => Number.parseInt(hex.slice(i, i + 2), 16);
+  return `#${[1, 3, 5].map((i) => Math.round(at(a, i) * share + at(b, i) * (1 - share)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+const TEXT = 4.5;
+const MARK = 3;
+
+/** `colour`, with only as much of `ink` mixed in as it needs to stand off every ground. */
+function legible(colour: string, ink: string, grounds: string[], floor: number): string {
+  for (let step = 20; step > 0; step--) {
+    const candidate = step === 20 ? colour : mixed(colour, ink, step / 20);
+    if (grounds.every((ground) => contrast(candidate, ground) >= floor)) return candidate;
+  }
+  return ink;
+}
+
+/** The page behind some panels and controls, as kit.css mixes `--pk-canvas`. */
+const canvasOf = (surface: string, ink: string) => mixed(ink, surface, 0.03);
+
+/**
+ * The text a theme's primary needs. The floor for primary is 3:1, enough for a mark and not
+ * for words, and the kit writes words on it (a button) and in it (a link). Where primary and
+ * surface are 4.5:1 apart, nothing is set and kit.css's own pairing stands.
+ */
+export function primaryText({ primary, surface, ink }: Theme["colors"]): { on: string; away: string; link: string } | null {
+  if (!primary || !surface || !ink || contrast(primary, surface) >= TEXT) return null;
+  // On primary: the tenant's ink when it reads, else black or white, one of which always does.
+  const plain = contrast("#000000", primary) >= contrast("#ffffff", primary) ? "#000000" : "#ffffff";
+  const on = contrast(ink, primary) >= TEXT ? ink : plain;
+  // A hovered button moves away from its text, so it never reads worse than at rest.
+  const away = luminance(on) > luminance(primary) ? "#000000" : "#ffffff";
+  // In primary: the brand's colour with only as much ink as words need, on the page and its canvas.
+  return { on, away, link: legible(primary, ink, [surface, canvasOf(surface, ink)], TEXT) };
+}
+
+/** The kit's fixed colours: marks, and the tints that sit behind ink. kit.css has the light values. */
+const FIXED_MARKS = {
+  "series-2": "#b5651d",
+  "series-3": "#7b4f9d",
+  "series-4": "#3b7dd8",
+  "series-5": "#8a8f2e",
+  "series-6": "#c0392b",
+  "series-7": "#5c6670",
+  sup: "#2a78d6",
+  opp: "#eb6834",
+  mix: "#9a98a0",
+};
+const FIXED_TINTS = { "sup-tint": ["#2a78d6", 0.28], "opp-tint": ["#eb6834", 0.28], "mix-tint": ["#9a98a0", 0.28], "warn-tint": ["#e0a030", 0.16] } as const;
+const DARK_NAMES = [...Object.keys(FIXED_MARKS), ...Object.keys(FIXED_TINTS), "tint", "tint-strong", "warn"];
+
+/**
+ * The kit's fixed colours for a dark surface, by variable name; empty on a light one, where
+ * kit.css's own values stand. Each is judged against this surface, since a dark brand may be
+ * near black or a mid green: a mark keeps 3:1, the ink keeps 4.5:1 on every tint.
+ */
+export function darkColours({ primary, surface, ink }: Theme["colors"]): Record<string, string> {
+  if (!primary || !surface || !ink || !(luminance(surface) < DARK_BELOW)) return {};
+  const out: Record<string, string> = {};
+  const tint = (colour: string, share: number) => {
+    for (let s = share; s > 0.01; s -= 0.02) if (contrast(ink, mixed(colour, surface, s)) >= TEXT) return mixed(colour, surface, s);
+    return surface;
+  };
+  for (const [name, colour] of Object.entries(FIXED_MARKS)) out[name] = legible(colour, ink, [surface], MARK);
+  for (const [name, [colour, share]] of Object.entries(FIXED_TINTS)) out[name] = tint(colour, share);
+  out.tint = tint(primary, 0.08);
+  out["tint-strong"] = tint(primary, 0.14);
+  out.warn = legible("#e0a030", ink, [surface, out["warn-tint"]!], TEXT);
+  return out;
 }
 
 /** A surface below this WCAG relative luminance is dark (the app bar's tone uses the same line). */

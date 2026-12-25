@@ -23,6 +23,8 @@ const TENANTS: Record<string, FakeTenant> = {
   altered: withLogo("Altered", svg('<rect width="60" height="20" fill="#146665"/>'), svg('<rect width="60" height="20" fill="#000000"/>')),
   // A white logo named for a light bar.
   pale: withLogo("Pale", svg('<rect width="60" height="20" fill="#ffffff"/>')),
+  // A primary that only just clears the kit's 3:1 floor on white.
+  faint: { theme: { ...TEST_TENANTS.acme!.theme, colors: { primary: "#e8702a", ink: "#16161a" }, logo: undefined } },
   hostile: withLogo(
     "Hostile",
     svg(
@@ -31,7 +33,7 @@ const TENANTS: Record<string, FakeTenant> = {
     ),
   ),
 };
-export const CALLERS = { ...TEST_CALLERS, altered: ["altered"], pale: ["pale"], hostile: ["hostile"] };
+export const CALLERS = { ...TEST_CALLERS, altered: ["altered"], pale: ["pale"], hostile: ["hostile"], faint: ["faint"] };
 
 export const FIXTURES: Fixtures = {
   tenants: TENANTS,

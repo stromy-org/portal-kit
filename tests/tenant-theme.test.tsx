@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { cleanup, render } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AppBar, applyTheme, type Brand, GatekeeperClient, loadTheme, parseBrand, safeTheme, type Theme, type ThemeLoader } from "../src/index.ts";
+import { AppBar, applyTheme, type Brand, contrast, darkColours, GatekeeperClient, loadTheme, mixed, parseBrand, primaryText, safeTheme, type Theme, type ThemeLoader } from "../src/index.ts";
 import { drawSvg, logoReads, readPng, readSvg, type TenantLogo } from "../src/theme/logo.ts";
 
 const NEUTRAL: Theme = {
@@ -112,6 +112,76 @@ describe("applying it", () => {
     const { container } = render(<AppBar title="Demo portal" tenant={{ name: "Acme", logo: {} }} />);
     expect(container.querySelector(".pk-bar__tenant")!.textContent).toBe("Acme");
     expect(container.querySelector(".pk-bar__logo")).toBeNull();
+  });
+});
+
+describe("words on and in a primary that only clears the 3:1 floor", () => {
+  const LIGHT = { surface: "#ffffff", ink: "#16161a" };
+  it.each([
+    ["just over 3:1 on white", { ...LIGHT, primary: "#949494" }],
+    ["a warm one", { ...LIGHT, primary: "#e8702a" }],
+    ["an ink that reads on the page but not on primary", { surface: "#ffffff", ink: "#6e6e6e", primary: "#949494" }],
+    ["on a dark surface", { surface: "#10161d", ink: "#eef2f6", primary: "#6b5fb0" }],
+  ])("%s: 4.5:1 at rest, hovered and as a link", (_, colors) => {
+    expect(contrast(colors.primary, colors.surface)).toBeGreaterThanOrEqual(3);
+    expect(contrast(colors.primary, colors.surface)).toBeLessThan(4.5);
+    const { on, away, link } = primaryText(colors)!;
+    expect(contrast(on, colors.primary)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(on, mixed(colors.primary, away, 0.88))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(link, colors.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(link, mixed(colors.ink, colors.surface, 0.03))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("holds for every primary the floor lets through, on a light and a dark page", () => {
+    const steps = [0, 51, 102, 153, 204, 255].map((v) => v.toString(16).padStart(2, "0"));
+    let looked = 0;
+    for (const page of [LIGHT, { surface: "#10161d", ink: "#eef2f6" }]) {
+      for (const r of steps) for (const g of steps) for (const b of steps) {
+        const primary = `#${r}${g}${b}`;
+        const text = contrast(primary, page.surface) >= 3 ? primaryText({ ...page, primary }) : null;
+        if (!text) continue;
+        looked++;
+        expect(contrast(text.on, primary), primary).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(text.on, mixed(primary, text.away, 0.88)), primary).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(text.link, page.surface), primary).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    expect(looked).toBeGreaterThan(20);
+  });
+
+  it("sets nothing for a theme that already reads: the neutral one, and today's five-colour brand", () => {
+    const root = document.documentElement;
+    applyTheme(themeOf({ colors: { ...FILE.colors, primary: "#e8702a" } }));
+    expect(root.style.getPropertyValue("--pk-on-primary")).toBe("#16161a");
+    for (const theme of [NEUTRAL, { ...NEUTRAL, colors: { primary: "#5a2d82", accent: "#0b6e4f", ink: "#111111", surface: "#ffffff", muted: "#555555" } }]) {
+      applyTheme(theme);
+      for (const name of ["--pk-on-primary", "--pk-on-primary-away", "--pk-link"]) expect(root.style.getPropertyValue(name)).toBe("");
+    }
+  });
+});
+
+describe("a dark surface", () => {
+  const marks = ["series-2", "series-3", "series-4", "series-5", "series-6", "series-7", "sup", "opp", "mix"];
+  it.each(["#000000", "#10161d", "#0a3a3a", "#2b2b40", "#4a3a6a", "#006b5b", "#5f5f5f", "#747474"])("%s: marks keep 3:1 and ink 4.5:1 on every tint", (surface) => {
+    const ink = "#ffffff";
+    const c = darkColours({ surface, ink, primary: "#f2d04b" });
+    for (const name of marks) expect(contrast(c[name]!, surface), name).toBeGreaterThanOrEqual(3);
+    for (const name of ["sup-tint", "opp-tint", "mix-tint", "warn-tint", "tint", "tint-strong"]) expect(contrast(ink, c[name]!), name).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c.warn!, c["warn-tint"]!)).toBeGreaterThanOrEqual(4.5);
+  });
+  it("a light surface keeps the stylesheet's own values", () => {
+    expect(darkColours(FILE.colors)).toEqual({});
+    applyTheme(themeOf());
+    expect(document.documentElement.style.getPropertyValue("--pk-sup")).toBe("");
+  });
+  it("muted that is only just readable on the surface is made readable on the canvas too", () => {
+    const muted = "#767676"; // 4.54:1 on white
+    applyTheme(themeOf({ colors: { surface: "#ffffff", ink: "#16161a", primary: "#146665", muted } }));
+    const shown = document.documentElement.style.getPropertyValue("--pk-muted");
+    expect(contrast(muted, mixed("#16161a", "#ffffff", 0.03))).toBeLessThan(4.5);
+    expect(contrast(shown, mixed("#16161a", "#ffffff", 0.03))).toBeGreaterThanOrEqual(4.5);
+    applyTheme(NEUTRAL);
+    expect(document.documentElement.style.getPropertyValue("--pk-muted")).toBe(NEUTRAL.colors.muted);
   });
 });
 
