@@ -322,6 +322,7 @@ describe("a logo's SVG", () => {
     ["a use of a use", `<defs><g id="a">${SHAPE}</g><g id="b"><use href="#a"/></g></defs><use href="#b"/>`],
     ["an entity of its own", '<path d="M0 0h10v10z" fill="&evil;"/>'],
     ["an unbalanced tag", "<g>"],
+    ["groups nested without end", `${"<g>".repeat(100)}${SHAPE}${"</g>".repeat(100)}`],
     ["no drawing at all", "<g/>"],
   ])("refuses the whole logo for %s", (_, inner) => {
     expect(draw(inner)).toBeUndefined();
@@ -350,7 +351,16 @@ describe("a logo's SVG", () => {
     expect(one.querySelector("rect")!.getAttribute("fill")).toBe(`url(#${id(one)})`);
   });
 
-  it("a PNG must be one", () => {
+  it("a PNG must be one, and no larger than a logo has reason to be", () => {
+    const head = (width: number) => {
+      const px = new Uint8Array(24);
+      px.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      new DataView(px.buffer).setUint32(16, width);
+      new DataView(px.buffer).setUint32(20, 10);
+      return px.buffer;
+    };
+    expect(readPng(head(4096))).toMatchObject({ kind: "png", ratio: 409.6 });
+    expect(readPng(head(4097))).toBeUndefined();
     expect(readPng(encode("<html>not a png, long enough to look at</html>"))).toBeUndefined();
   });
 });

@@ -26,6 +26,9 @@ export type TenantLogo = { kind: "svg"; root: SvgNode; ratio: number } | { kind:
 const SVG = "http://www.w3.org/2000/svg";
 const MAX_SVG_BYTES = 2 * 1024 * 1024;
 const MAX_NODES = 5000;
+const MAX_DEPTH = 64;
+/** A small file can unpack to a huge picture: no side longer than this. */
+const MAX_PNG_SIDE = 4096;
 
 /** The elements a logo may be drawn with. */
 export const SVG_ELEMENTS: ReadonlySet<string> = new Set(
@@ -101,7 +104,7 @@ function parseXml(source: string): Raw {
       continue;
     }
     if ((m = take(open))) {
-      if (++nodes > MAX_NODES) throw new Refused("too many elements");
+      if (++nodes > MAX_NODES || stack.length > MAX_DEPTH) throw new Refused("too many elements");
       const attrs: Record<string, string> = Object.create(null) as Record<string, string>;
       for (const a of m[2]!.matchAll(/([A-Za-z_][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1]!] = a[2] ?? a[3] ?? "";
       const node: Raw = { name: m[1]!, attrs, children: [], text: "" };
@@ -236,7 +239,7 @@ export function readPng(bytes: ArrayBuffer): TenantLogo | undefined {
   if (data.length < 24 || PNG.some((b, i) => data[i] !== b)) return undefined;
   const view = new DataView(bytes);
   const [width, height] = [view.getUint32(16), view.getUint32(20)];
-  if (!width || !height || width > 8192 || height > 8192) return undefined;
+  if (!width || !height || width > MAX_PNG_SIDE || height > MAX_PNG_SIDE) return undefined;
   let binary = "";
   for (let i = 0; i < data.length; i += 0x8000) binary += String.fromCharCode(...data.subarray(i, i + 0x8000));
   return { kind: "png", src: `data:image/png;base64,${btoa(binary)}`, ratio: width / height };
