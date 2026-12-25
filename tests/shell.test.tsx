@@ -5,7 +5,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AppBar, type BarLink, SignInCard } from "../src/index.ts";
+import { AccountSwitch, AppBar, type BarLink, SignInCard } from "../src/index.ts";
 
 afterEach(cleanup);
 
@@ -84,6 +84,25 @@ describe("AppBar", () => {
     expect(screen.getByText("Test reader")).toBeTruthy();
   });
 
+  it("names the signed-in account and offers Switch account when the shell passes them", () => {
+    const swap = vi.fn();
+    const { container } = render(
+      <AppBar title="Reports" user={{ who: "Test reader", account: "reader@example.test", onSignOut: () => {}, onSwitchAccount: swap }} />,
+    );
+    const who = container.querySelector(".pk-who")!;
+    expect(who.getAttribute("title")).toBe("reader@example.test");
+    expect(who.textContent).toBe("Signed in as Test reader (reader@example.test)");
+    fireEvent.click(screen.getByRole("button", { name: "Switch account" }));
+    expect(swap).toHaveBeenCalledOnce();
+  });
+
+  it("negative control: without onSwitchAccount the bar has Sign out only", () => {
+    const { container } = render(<AppBar title="Reports" user={{ who: "Test reader", onSignOut: () => {} }} />);
+    expect(screen.queryByRole("button", { name: "Switch account" })).toBeNull();
+    expect(container.querySelector(".pk-who")!.hasAttribute("title")).toBe(false);
+    expect(container.querySelectorAll(".pk-bar__user button")).toHaveLength(1);
+  });
+
   it("negative control: no reader, no Sign out; one switch item, no switch", () => {
     const { container } = render(
       <AppBar title="Reports" switcher={{ label: "Reports", items: [{ key: "a", label: "A", href: "/a", current: true }] }} />,
@@ -118,5 +137,15 @@ describe("SignInCard", () => {
     expect(screen.getByRole("region", { name: "Sign in" })).toBeTruthy();
     expect(screen.getByText("Intelligence Portal")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+  });
+});
+
+describe("AccountSwitch", () => {
+  it("names the signed-in account and its button opens the account picker", () => {
+    const swap = vi.fn();
+    render(<AccountSwitch account="reader@example.test" onSwitch={swap} />);
+    expect(screen.getByText("reader@example.test")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Use another account" }));
+    expect(swap).toHaveBeenCalledOnce();
   });
 });

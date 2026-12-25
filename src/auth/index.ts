@@ -12,6 +12,10 @@
  *   Entra needs an interaction (no session, several accounts, consent), the tab lands
  *   on the Sign in page; the tab never tries on its own a second time, so nothing
  *   can loop. Signing out also stops it, so a real signed-out state keeps its Sign in page.
+ * - The silent return takes whichever Microsoft account the browser holds, which may not
+ *   be the invited one. `switchAccount` (signed in) and `chooseAccount` (signed out) open
+ *   Microsoft's account picker (`prompt=select_account`), so a reader with two accounts
+ *   moves to the other one without signing out of the first.
  */
 
 import {
@@ -50,6 +54,13 @@ export interface Session {
    * moves it. The page navigates away; the promise never settles in a browser.
    */
   reauthenticate(): Promise<void>;
+  /**
+   * Opens Microsoft's account picker (`prompt=select_account`) and comes back through the
+   * redirect page signed in with the account the person picks there. For a reader whose
+   * browser signed in with another account than the invited one. Nothing is signed out.
+   * The page navigates away; the promise never settles in a browser.
+   */
+  switchAccount(): Promise<void>;
   signOut(): Promise<void>;
 }
 
@@ -88,11 +99,13 @@ function tabStorage(options: AuthOptions): Pick<Storage, "getItem" | "setItem"> 
  * Starts the session: completes a pending redirect, or returns null when the
  * person still has to sign in (call `signIn`). With no cached account and no
  * automatic attempt yet in this tab, it redirects with `prompt=none` instead and
- * the returned promise never settles (the page navigates away).
+ * the returned promise never settles (the page navigates away). `chooseAccount` is
+ * `signIn` through Microsoft's account picker, for a person with more than one account.
  */
 export async function startSession(options: AuthOptions): Promise<{
   session: Session | null;
   signIn: () => Promise<void>;
+  chooseAccount: () => Promise<void>;
 }> {
   const config = authConfig(options);
   const client = (options.createClient ?? ((c) => new PublicClientApplication(c)))(config);
@@ -110,6 +123,7 @@ export async function startSession(options: AuthOptions): Promise<{
   const account = result?.account ?? client.getActiveAccount() ?? client.getAllAccounts()[0];
   const scopes = [options.scope];
   const signIn = () => client.loginRedirect({ scopes });
+  const chooseAccount = () => client.loginRedirect({ scopes, prompt: PromptValue.SELECT_ACCOUNT });
   if (!account) {
     if (options.autoSignIn !== false && storage && !attempted()) {
       storage.setItem(AUTO_SIGNIN_KEY, "1");
@@ -117,7 +131,7 @@ export async function startSession(options: AuthOptions): Promise<{
       // The page navigates away; this promise never settles in a browser.
       return new Promise(() => {});
     }
-    return { session: null, signIn };
+    return { session: null, signIn, chooseAccount };
   }
   // The marker stays: one automatic attempt per tab, so no failure can loop. A later
   // expiry in a signed-in tab goes through `token()`'s own redirect.
@@ -141,11 +155,15 @@ export async function startSession(options: AuthOptions): Promise<{
       await client.acquireTokenRedirect({ scopes, account, prompt: PromptValue.LOGIN });
       return new Promise<void>(() => {});
     },
+    async switchAccount() {
+      await chooseAccount();
+      return new Promise<void>(() => {});
+    },
     signOut: () => {
       // A person who signed out sees the Sign in page in this tab, not a silent return.
       storage?.setItem(AUTO_SIGNIN_KEY, "signed-out");
       return client.logoutRedirect({ account });
     },
   };
-  return { session, signIn };
+  return { session, signIn, chooseAccount };
 }

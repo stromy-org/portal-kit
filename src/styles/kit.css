@@ -775,6 +775,8 @@ html[data-pk-tone] .pk-bar .pk-segmented > a[aria-current="page"] { background: 
   .pk-bar__title { order: 1; flex: 1; }
   .pk-bar__user { order: 2; margin-left: 0; padding-left: 0; border-left: 0; }
   .pk-bar__user .pk-who { display: none; }
+  /* The title row has no room for a second button: a refused reader gets it on the page (AccountSwitch). */
+  .pk-bar__user .pk-bar__switch-account { display: none; }
   .pk-bar__views { display: none; }
   .pk-bar__menu, .pk-bar__switch, .pk-bar__tools { margin-top: var(--pk-space-2); }
   .pk-bar__menu { display: block; order: 4; }
@@ -784,6 +786,11 @@ html[data-pk-tone] .pk-bar .pk-segmented > a[aria-current="page"] { background: 
   .pk-bar__label { display: none; }
   .pk-bar__tools { order: 6; flex-basis: 100%; justify-content: space-between; margin-left: 0; }
 }
+
+/* The account line beside a refusal (AccountSwitch): who is signed in, and the way to another account. */
+.pk-account { margin: var(--pk-space-4) 0; }
+.pk-account p { margin: 0 0 var(--pk-space-3); }
+.pk-account strong { overflow-wrap: anywhere; }
 
 /* The sign-in card: the Preact SignInCard and static pages use the same classes. */
 .pk-signin { box-sizing: border-box; max-width: 26rem; margin: 4rem auto; padding: var(--pk-space-6) var(--pk-space-5); border: 1px solid var(--pk-rule-soft); border-radius: var(--pk-radius); background: var(--pk-surface); box-shadow: var(--pk-shadow); text-align: center; }
