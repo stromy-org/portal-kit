@@ -11,4 +11,4 @@ suites:
     paths: ["tests/**/*.test.ts", "tests/**/*.test.tsx"]
     source_inputs: ["src/**", "scripts/**", "package.json", "package-lock.json", "vitest.config.ts"]
     required: true
-    minimum_executed: 137
+    minimum_executed: 187

@@ -52,9 +52,10 @@ PK_BROWSERS=all npm run e2e   # Chromium, Firefox and WebKit
 | `src/state` | `PanelFrame`, `usePanel` and the state model: numbers only in `ready` |
 | `src/ui` | DataTable, Pagination, Drawer (native dialog), the announcer |
 | `src/charts` | Hand-rolled SVG charts and visuals, each with a text summary and data table; `interact.tsx` is the shared interaction layer (mark cards, legend toggles, d3-zoom, d3-brush) every chart uses |
-| `src/theme` | Token validation, the contrast guard, `setProperty` application |
-| `src/testkit` | Fake gatekeeper, `scanDist`, `strictCspProblems` (Node only) |
+| `src/theme` | Token validation, the contrast guard, `setProperty` application; a tenant's font and logo files (`tenant.ts`), the SVG reader and the legibility check (`logo.ts`), the hook a shell calls (`view.tsx`) |
+| `src/testkit` | Fake gatekeeper, two invented tenants with a theme each, `scanDist`, `strictCspProblems` (Node only) |
 | `src/styles/kit.css` | Base tokens and component classes |
+| `docs/design.md` | What a tenant's theme controls and what stays the kit's; read it before drawing anything. Ships with the package. `docs/frontend-design.md` beside it is a generated copy of vendor guidance: never edit it |
 
 ## Invariants
 
@@ -67,6 +68,9 @@ PK_BROWSERS=all npm run e2e   # Chromium, Firefox and WebKit
 - **The browser holds a short-lived, single-scope token for read-only data only.** Writes,
   regulated data, sessions beyond 24 hours or broader scopes require a BFF instead
   (portal-shell.md decision 4).
+- **A tenant's files are never bundled.** One build serves every tenant: fonts and logos arrive
+  after sign-in through the shell's loader, are checked against their SHA-256, and fall back
+  alone. An SVG is rebuilt from the allow-list in `src/theme/logo.ts`, never parsed into the page.
 - **Fixtures are fictional.** Never put a client, end client, project or person in a
   fixture, test or example.
 - **Releases are tags.** Bump `version` in `package.json` in a PR, then dispatch

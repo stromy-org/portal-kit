@@ -3,6 +3,38 @@
 All notable changes to `@stromy/portal-kit`. Each release is a tag cut by `release.yml`
 from the `version` in `package.json`.
 
+## v0.14.0 — 2026-12-25
+
+A portal can take its reader's own brand: logo, corner radius, fonts and accent device, beside
+the five colours. A portal that passes no such theme renders as before.
+
+- `Brand.theme` (optional): the reader's compiled theme file, as authored, in the
+  `/portal/api/brand` answer. The older fields keep their meaning, so a shell on an older kit is
+  not affected by a gatekeeper that sends it. `safeTheme` reads the file when it is there and
+  drops each malformed field alone.
+- `Theme` gains `displayName`, `logo`, `radius`, `fontFiles` and `accentDevice`. `applyTheme` sets
+  `--pk-radius`, `data-pk-accent` and, for a dark surface, `data-pk-surface`, and clears what the
+  next theme does not say.
+- `loadTheme(theme, load)`: fetches the fonts and logos through a loader the shell supplies
+  (`ThemeLoader`: a `{sha256, format}` handle in, its bytes out). Bytes that do not match their
+  SHA-256 are refused. `GatekeeperClient.asset` is that loader:
+  `GET /portal/api/brand/files/<sha256>`. No policy directive changes.
+- `useTenantTheme(client, neutral)`: the whole sequence in one hook, for a shell.
+- `AppBar` takes `tenant`: the logo for a light or a dark bar when it reads there, else the
+  tenant's name in text. `data-shows` on `.pk-bar__tenant` says which. Without `tenant` the
+  markup is unchanged.
+- SVG logos are rebuilt from an allow-list of elements, attributes and values. A logo with
+  text, an image, a filter or an outside reference is refused, and the name shows instead.
+- Every corner in `kit.css` is a share of `--pk-radius`, at the same sizes as before (10, 6, 4,
+  3 px and the pill). `--pk-radius-xs`, `--pk-radius-mark` and `--pk-radius-pill` are new.
+- A dark surface re-derives the kit's fixed tints, series colours and shadows, which were made
+  for a light page. This also reaches a five-colour brand with a dark surface.
+- Test kit: `startFakeGatekeeper` takes `callers`, and `fixtures.tenants` gives each tenant a
+  theme and files that only its own caller can read. `/__caller/<name>` signs the plain token
+  in as that caller. `TEST_TENANTS` and `TEST_CALLERS` are two invented tenants, one with no
+  theme, and a caller that spans two.
+- `docs/design.md`, the design guidance for portals and hosted pages, ships with the package.
+
 ## v0.13.0 — 2026-12-25
 
 A reader with two Microsoft accounts can move to the other one. A fresh tab signs in

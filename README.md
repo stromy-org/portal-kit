@@ -10,7 +10,8 @@ the `portal-shell-template` Copier archetype and pin this package by tag:
 
 The package ships TypeScript source; the shell's Vite/Astro build compiles it. Agent and
 maintainer instructions are in [AGENTS.md](AGENTS.md); release history in
-[CHANGELOG.md](CHANGELOG.md).
+[CHANGELOG.md](CHANGELOG.md); design guidance for portals and hosted pages in
+[docs/design.md](docs/design.md).
 
 ```bash
 npm ci --ignore-scripts
