@@ -841,3 +841,87 @@ html[data-pk-tone] .pk-bar .pk-segmented > a[aria-current="page"] { background: 
 @media (max-width: 30rem) {
   .pk-signin { margin: var(--pk-space-6) var(--pk-space-4); }
 }
+
+/* Opt-in page compositions. These arrange existing semantic content and primitives without
+   choosing a product's copy, permissions or data. Consumers add one composition class to a
+   wrapper, then use the named slots below. The default kit layout is unchanged. */
+.pk-compose, .pk-compose > * { box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; }
+.pk-compose {
+  width: min(100%, var(--pk-content-max));
+  margin-inline: auto;
+  padding: var(--pk-space-6) var(--pk-space-5) var(--pk-space-7);
+}
+.pk-compose > :first-child { margin-top: 0; }
+.pk-compose__index,
+.pk-compose__queue,
+.pk-compose__context { min-width: 0; }
+.pk-compose__index > :first-child,
+.pk-compose__queue > :first-child,
+.pk-compose__context > :first-child { margin-top: 0; }
+
+/* A briefing keeps the reader's route visible beside one lead and its support. */
+.pk-compose--briefing {
+  display: grid;
+  grid-template-columns: minmax(11rem, 0.3fr) minmax(0, 1fr);
+  gap: var(--pk-space-6) clamp(var(--pk-space-5), 5vw, var(--pk-space-7));
+  align-items: start;
+}
+.pk-compose--briefing .pk-compose__index {
+  position: sticky;
+  top: calc(3.5rem + var(--pk-space-5));
+  padding-block: var(--pk-space-2);
+  border-top: 2px solid var(--pk-primary);
+}
+.pk-compose--briefing .pk-compose__lead,
+.pk-compose--briefing .pk-compose__evidence,
+.pk-compose--briefing .pk-compose__meta {
+  grid-column: 2;
+  min-width: 0;
+}
+.pk-compose--briefing .pk-compose__lead {
+  padding-bottom: var(--pk-space-5);
+  border-bottom: 1px solid var(--pk-rule-soft);
+}
+.pk-compose--briefing .pk-compose__lead > h1 { max-width: 22ch; }
+.pk-compose--briefing .pk-compose__evidence { margin-top: var(--pk-space-5); }
+.pk-compose--briefing .pk-compose__meta { margin-top: var(--pk-space-4); color: var(--pk-muted); font-size: var(--pk-text-sm); }
+
+/* A task desk gives the queue and the current work distinct places, with context available
+   without taking the work out of view. On a phone the queue becomes the first section. */
+.pk-compose--task {
+  display: grid;
+  grid-template-columns: minmax(12rem, 0.55fr) minmax(20rem, 1.45fr) minmax(12rem, 0.65fr);
+  gap: var(--pk-space-5);
+  align-items: start;
+}
+.pk-compose--task .pk-compose__queue,
+.pk-compose--task .pk-compose__work,
+.pk-compose--task .pk-compose__context {
+  align-self: stretch;
+  padding: var(--pk-space-4);
+  border-top: 2px solid var(--pk-rule-soft);
+}
+.pk-compose--task .pk-compose__queue { border-top-color: var(--pk-primary); }
+.pk-compose--task .pk-compose__work { border-top-color: var(--pk-accent); }
+.pk-compose--task .pk-compose__context { border-top-color: var(--pk-muted); }
+.pk-compose--task .pk-compose__queue > :first-child,
+.pk-compose--task .pk-compose__work > :first-child,
+.pk-compose--task .pk-compose__context > :first-child { margin-top: 0; }
+.pk-compose--task .pk-compose__queue :is(a, button),
+.pk-compose--task .pk-compose__context :is(a, button) { min-height: 2.75rem; }
+
+@media (max-width: 58rem) {
+  .pk-compose--task { grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr); }
+  .pk-compose--task .pk-compose__context { grid-column: 1 / -1; }
+}
+@media (max-width: 42rem) {
+  .pk-compose { padding: var(--pk-space-5) var(--pk-space-4) var(--pk-space-6); }
+  .pk-compose--briefing { display: block; }
+  .pk-compose--briefing .pk-compose__index { position: static; margin-bottom: var(--pk-space-5); }
+  .pk-compose--briefing .pk-compose__evidence,
+  .pk-compose--briefing .pk-compose__meta { margin-top: var(--pk-space-5); }
+  .pk-compose--task { display: flex; flex-direction: column; gap: var(--pk-space-4); }
+  .pk-compose--task .pk-compose__queue,
+  .pk-compose--task .pk-compose__work,
+  .pk-compose--task .pk-compose__context { width: 100%; }
+}

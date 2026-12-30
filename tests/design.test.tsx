@@ -122,4 +122,15 @@ describe("the stylesheet", () => {
       expect(decl, token).toMatch(/^color-mix\(in srgb, var\(--pk-(ink|primary)\)/);
     }
   });
+
+  it("ships opt-in compositions without changing the default layout", () => {
+    expect(css).toMatch(/\.pk-compose--briefing\s*\{/);
+    expect(css).toMatch(/\.pk-compose--task\s*\{/);
+    expect(css).toMatch(/\.pk-compose--briefing \.pk-compose__index/);
+    expect(css).toMatch(/\.pk-compose--task \.pk-compose__queue/);
+    expect(css).toMatch(/@media \(max-width: 42rem\)/);
+    for (const raw of css.matchAll(/\.pk-compose[^{}]*\{([^}]*)\}/g)) {
+      expect(raw[1]).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    }
+  });
 });

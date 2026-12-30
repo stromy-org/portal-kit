@@ -3,6 +3,17 @@
 All notable changes to `@stromy/portal-kit`. Each release is a tag cut by `release.yml`
 from the `version` in `package.json`.
 
+## v0.15.0 — 2026-12-30
+
+Opt-in page compositions let a product choose a briefing or task-desk reading order while
+keeping the kit's existing states, controls, tokens and accessibility behavior.
+
+- Added `.pk-compose`, `.pk-compose--briefing` and `.pk-compose--task` with named slots for
+  indexes, leads, evidence, queues, work and context. Existing layouts are unchanged.
+- Added a demo comparison showing the same fictional content as a briefing and a task desk.
+- Added the standalone guest choice recipe to the design guidance. It uses native links and
+  buttons and has no portal-kit, login or data dependency.
+
 ## v0.14.0 — 2026-12-25
 
 A portal can take its reader's own brand: logo, corner radius, fonts and accent device, beside
