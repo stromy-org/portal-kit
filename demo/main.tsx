@@ -16,6 +16,7 @@ import {
   byRows,
   createAnnouncer,
   DataTable,
+  Drawer,
   type DateRange,
   Hemicycle,
   LineChart,
@@ -239,6 +240,73 @@ function Interaction() {
   );
 }
 
+function Compositions() {
+  const [drawer, setDrawer] = useState<"source" | "draft" | null>(null);
+  const [reviewed, setReviewed] = useState(false);
+  return (
+    <div class="demo-compositions">
+      <h1>Compositions</h1>
+      <p class="demo-intro">Check a source, then review the update it supports. Both drawers return you to the action that opened them.</p>
+      <p class="demo-transition" role="status">{reviewed ? "The fictional draft is reviewed." : "The fictional draft is waiting for review."}</p>
+      <section class="demo-comparison" aria-labelledby="briefing-title">
+        <h2 id="briefing-title">Briefing</h2>
+        <div class="pk-compose pk-compose--briefing">
+          <nav class="pk-compose__index" aria-label="Brief sections">
+            <strong>Brief sections</strong>
+            <ul><li><a href="#briefing-lead">Lead finding</a></li><li><a href="#briefing-evidence">Evidence</a></li></ul>
+          </nav>
+          <article class="pk-compose__lead" id="briefing-lead">
+            <p class="pk-panel__lede">Infrastructure · October 2026</p>
+            <h2>Grid capacity is the lead constraint</h2>
+            <p>Three proposed sites still need a grid connection before construction can start.</p>
+          </article>
+          <section class="pk-compose__evidence" id="briefing-evidence" aria-labelledby="evidence-title">
+            <h3 id="evidence-title">Evidence</h3>
+            <p>The October register lists all three sites as awaiting a connection.</p>
+            <button type="button" class="pk-button" onClick={() => setDrawer("source")}>View source note</button>
+          </section>
+          <p class="pk-compose__meta">October 2026 · Fictional register</p>
+        </div>
+      </section>
+      <section class="demo-comparison" aria-labelledby="task-title">
+        <h2 id="task-title">Task desk</h2>
+        <div class="pk-compose pk-compose--task">
+          <aside class="pk-compose__queue" aria-labelledby="queue-title">
+            <h3 id="queue-title">Waiting for you</h3>
+            <button type="button" class="pk-button pk-button--primary" onClick={() => setDrawer("draft")}>{reviewed ? "Reopen reviewed draft" : "Review the next draft"}</button>
+            <p>{reviewed ? "No drafts left to review." : "1 draft to review."}</p>
+          </aside>
+          <article class="pk-compose__work" aria-labelledby="work-title">
+            <p class="pk-panel__lede">To North desk · Draft</p>
+            <h3 id="work-title">Grid capacity update</h3>
+            <p>All three sites are still waiting for a connection. Shall we check again in November?</p>
+            <button type="button" class="pk-button" onClick={() => setDrawer("draft")}>Open draft</button>
+          </article>
+          <aside class="pk-compose__context" aria-labelledby="context-title">
+            <h3 id="context-title">Wave context</h3>
+            <p>Scheduled: 4 · Sent: 0 · Replies: unknown</p>
+          </aside>
+        </div>
+      </section>
+      <Drawer open={drawer !== null} title={drawer === "source" ? "Source note" : "Review draft"} onClose={() => setDrawer(null)}>
+        {drawer === "source" ? (
+          <>
+            <p>East field, Harbour and Orchard are each listed as awaiting connection. No connection dates were published.</p>
+            <p><strong>October 2026</strong> · Grid capacity · 3 supporting records</p>
+            <button type="button" class="pk-button" onClick={() => setDrawer(null)}>Return to finding</button>
+          </>
+        ) : (
+          <>
+            <p><strong>North desk</strong> · Subject: Grid capacity update</p>
+            <p>All three sites are still waiting for a connection. Shall we check again in November?</p><p>Reviewing this draft sends nothing.</p>
+            <button type="button" class="pk-button pk-button--primary" onClick={() => { setReviewed(!reviewed); setDrawer(null); }}>{reviewed ? "Undo review" : "Mark as reviewed"}</button>
+          </>
+        )}
+      </Drawer>
+    </div>
+  );
+}
+
 function App() {
   const [route, setRoute] = useState<Route>({ params: {} });
   const [nav, setNav] = useState<Nav | null>(null);
@@ -267,7 +335,7 @@ function App() {
           route.engagement && route.period
             ? {
                 label: "Views",
-                items: (["overview", "evidence", "visuals", "interaction"] as const).map((id) => {
+                items: (["overview", "evidence", "visuals", "interaction", "compositions"] as const).map((id) => {
                   const target = { ...route, view: id, params: {} };
                   return { key: id, label: id[0]!.toUpperCase() + id.slice(1), href: router.href(target), current: route.view === id, onSelect: () => go(target) };
                 }),
@@ -287,6 +355,7 @@ function App() {
         )}
         {route.engagement && route.period && route.view === "visuals" && <VisualsPage onSettled={settled("Visuals")} />}
         {route.engagement && route.period && route.view === "interaction" && <InteractionPage onSettled={settled("Interaction")} />}
+        {route.engagement && route.period && route.view === "compositions" && <CompositionsPage onSettled={settled("Compositions")} />}
       </main>
     </>
   );
@@ -300,6 +369,11 @@ function VisualsPage({ onSettled }: { onSettled: () => void }) {
 function InteractionPage({ onSettled }: { onSettled: () => void }) {
   useEffect(onSettled, []);
   return <Interaction />;
+}
+
+function CompositionsPage({ onSettled }: { onSettled: () => void }) {
+  useEffect(onSettled, []);
+  return <Compositions />;
 }
 
 const root = document.getElementById("app");

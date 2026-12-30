@@ -286,3 +286,32 @@ test("a page's own dark surface takes the logo for a dark bar, or the name", asy
   await tone(false);
   await expect(page.locator(".pk-bar__logo")).toHaveCount(1);
 });
+
+test("the opt-in compositions keep their task and reading order across contrasting brands", async ({ page }) => {
+  for (const caller of ["acme", "borealis", "cinder", "spanning"] as const) {
+    await open(page, caller, "compositions");
+    await expect(page.locator(".pk-compose--briefing .pk-compose__lead")).toBeVisible();
+    await expect(page.locator(".pk-compose--task .pk-compose__queue")).toBeVisible();
+    await expect(page.locator(".pk-compose--task .pk-compose__work")).toBeVisible();
+    await expect(page.locator(".pk-compose--task .pk-compose__context")).toBeVisible();
+    const source = page.getByRole("button", { name: "View source note" });
+    await source.click();
+    await expect(page.getByRole("dialog", { name: "Source note" })).toContainText("East field");
+    await page.keyboard.press("Escape");
+    await expect(source).toBeFocused();
+    const review = page.getByRole("button", { name: "Review the next draft" });
+    await review.focus();
+    await review.click();
+    await expect(page.getByRole("dialog", { name: "Review draft" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Review draft" })).toBeHidden();
+    await expect(review).toBeFocused();
+    await review.click();
+    await page.getByRole("dialog", { name: "Review draft" }).getByRole("button", { name: "Mark as reviewed" }).click();
+    await expect(page.locator(".demo-transition")).toContainText("is reviewed");
+    await page.setViewportSize({ width: 320, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.length}`), caller).toEqual([]);
+  }
+});
